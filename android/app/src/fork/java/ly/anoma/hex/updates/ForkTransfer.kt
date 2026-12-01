@@ -43,8 +43,11 @@ internal class ForkTransfer {
 
     fun download(release: ForkRelease, folder: File, progress: (Int) -> Unit): File {
         folder.mkdirs()
-        val part = File(folder, "update.part")
-        val target = File(folder, "update.apk")
+        val part = File(folder, "update-${release.code}.part")
+        // Android may reuse an installer task for the same content URI. Each build
+        // needs its own filename so a subsequent update cannot reopen the old result.
+        val target = File(folder, "update-${release.code}.apk")
+        folder.listFiles()?.filter { it.extension in setOf("apk", "part") }?.forEach { it.delete() }
         part.delete(); target.delete()
         try {
             open(release.url).use { response ->
