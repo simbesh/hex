@@ -87,3 +87,9 @@ used unchanged; this fork installs or starts no VPN.
 - Full Android lint reports 53 existing errors in unchanged files (remote
   translations and pre-existing Android API usages). The fork updater adds no
   lint errors; its strings cover all existing Android locales.
+
+- Repeated-install testing exposed Android reusing an earlier installer result
+  for an identical content URI. Cached APK filenames now include the build
+  number. A second install opened a fresh confirmation and updated the emulator
+  to the published build 11 while preserving its pairing preferences. All 476
+  JVM tests passed again after the fix.

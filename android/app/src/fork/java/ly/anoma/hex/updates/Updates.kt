@@ -33,7 +33,7 @@ internal object Updates {
     private fun prefs(c: Context) = c.getSharedPreferences("fork-updates", Context.MODE_PRIVATE)
     private fun installed(c: Context) = c.packageManager.getPackageInfo(c.packageName, 0)
     private fun folder(c: Context) = File(c.cacheDir, "fork-updates")
-    private fun apk(c: Context) = File(folder(c), "update.apk")
+    private fun apk(c: Context, release: ForkRelease) = File(folder(c), "update-${release.code}.apk")
 
     fun appOpened(context: Context) {
         val c = context.applicationContext
@@ -78,7 +78,7 @@ internal object Updates {
                 }
                 ForkInstaller.validate(c, release, file)
             }
-            if (result.isFailure || request.isCancelled) apk(c).delete()
+            if (result.isFailure || request.isCancelled) apk(c, release).delete()
             main.post {
                 busy = false; transfer = null
                 // A cancellation returns to Available; late progress cannot re-enable install.
@@ -93,13 +93,13 @@ internal object Updates {
         busy = true
         state.value = View(Phase.Verifying, release)
         worker.execute {
-            val result = runCatching { ForkInstaller.validate(c, release, apk(c)) }
+            val result = runCatching { ForkInstaller.validate(c, release, apk(c, release)) }
             main.post {
                 busy = false
                 if (result.isFailure) {
-                    apk(c).delete(); state.value = View(Phase.Failed, release)
+                    apk(c, release).delete(); state.value = View(Phase.Failed, release)
                 } else {
-                    val opened = runCatching { ForkInstaller.open(c, apk(c)) }
+                    val opened = runCatching { ForkInstaller.open(c, apk(c, release)) }
                     pendingInstall = opened.getOrNull() == false
                     state.value = if (opened.isFailure) View(Phase.Failed, release)
                         else View(Phase.Ready, release, installPermission = pendingInstall)
