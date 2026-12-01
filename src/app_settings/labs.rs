@@ -437,6 +437,8 @@ pub struct LabsSettings {
     /// id; a group not here is open while it holds a lab that's on.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub groups: std::collections::BTreeMap<String, bool>,
+    /// Pair and serve other devices (restart to change the listener).
+    pub remote_devices: bool,
     /// Retired switches the `meeting-labs-settings` migration reads into
     /// `meetings.*` once: `meetings.stop_when_call_ends`,
     /// `meetings.export.descriptive_filenames`, `meetings.export.notes_file`,
@@ -670,6 +672,7 @@ impl Default for LabsSettings {
             meeting_audio_source: false,
             meeting_audio_source_choice: crate::meeting::audio_source::SourceChoice::All,
             groups: std::collections::BTreeMap::new(),
+            remote_devices: false,
             stop_when_call_ends: None,
             meeting_descriptive_filenames: None,
             meeting_notes_file: None,

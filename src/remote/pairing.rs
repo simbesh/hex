@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 
 use crate::desktop::events::now_ms;
 
-/// The loopback port of the remote listener; `tailscale serve` exposes it.
+/// Port of the remote listener. Loopback is the default; network access is explicit.
 pub const DEFAULT_PORT: u16 = 47831;
 pub const PAIRING_CODE_LIFETIME_MS: u64 = 5 * 60 * 1000;
 const CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -29,6 +29,56 @@ pub fn port() -> u16 {
         .unwrap_or(DEFAULT_PORT)
 }
 
+/// A specific local interface, never a wildcard or public address. Encryption on an HTTP
+/// listener is supplied by the person's existing VPN or HTTPS reverse proxy, not by Hex.
+pub fn listen_address() -> Result<std::net::IpAddr> {
+    Ok(load()?
+        .listen
+        .unwrap_or(std::net::Ipv4Addr::LOCALHOST.into()))
+}
+
+pub fn set_listen(address: std::net::IpAddr) -> Result<()> {
+    color_eyre::eyre::ensure!(
+        private_address(address),
+        "Choose a loopback, LAN or private VPN IP, not a wildcard or public address"
+    );
+    update(|store| {
+        store.listen = Some(address);
+        Ok(())
+    })
+}
+
+fn private_address(address: std::net::IpAddr) -> bool {
+    match address {
+        std::net::IpAddr::V4(ip) => {
+            ip.is_loopback()
+                || ip.is_private()
+                || (ip.octets()[0] == 100 && (64..=127).contains(&ip.octets()[1]))
+        }
+        std::net::IpAddr::V6(ip) => ip.is_loopback() || ip.is_unique_local(),
+    }
+}
+
+pub fn validate_address(address: &str) -> Result<url::Url> {
+    let address = if address.contains("://") {
+        address.to_owned()
+    } else {
+        format!("https://{address}")
+    };
+    let url = url::Url::parse(&address)?;
+    color_eyre::eyre::ensure!(
+        matches!(url.scheme(), "http" | "https")
+            && url.host_str().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none()
+            && matches!(url.path(), "" | "/"),
+        "Use an HTTP or HTTPS server address without a path, credentials or query"
+    );
+    Ok(url)
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Store {
@@ -38,6 +88,8 @@ struct Store {
     enabled: bool,
     #[serde(default)]
     devices: Vec<Device>,
+    #[serde(default)]
+    listen: Option<std::net::IpAddr>,
     #[serde(default)]
     pairing_codes: Vec<PairingCode>,
 }
@@ -276,20 +328,56 @@ fn hostname() -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-/// This machine's MagicDNS name, when Tailscale runs here.
-pub fn tailscale_dns_name() -> Option<String> {
-    let output = crate::desktop::background_process::command("tailscale")
-        .args(["status", "--json"])
-        .output()
-        .ok()?;
-    let status: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
-    let name = status["Self"]["DNSName"].as_str()?.trim_end_matches('.');
-    (!name.is_empty()).then(|| name.to_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_listener_accepts_only_specific_private_interfaces() {
+        for ip in [
+            "127.0.0.1",
+            "10.0.2.2",
+            "192.168.1.20",
+            "172.16.1.20",
+            "100.64.1.2",
+            "::1",
+            "fd7a:115c:a1e0::1",
+        ] {
+            assert!(private_address(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in [
+            "0.0.0.0",
+            "8.8.8.8",
+            "100.128.0.1",
+            "169.254.169.254",
+            "::",
+            "2001:4860:4860::8888",
+        ] {
+            assert!(!private_address(ip.parse().unwrap()), "{ip}");
+        }
+    }
+
+    #[test]
+    fn a_pairing_address_is_an_origin_without_embedded_secrets() {
+        assert_eq!(
+            validate_address("test.example:47831").unwrap().scheme(),
+            "https"
+        );
+        assert_eq!(
+            validate_address("http://192.168.1.20:47831")
+                .unwrap()
+                .scheme(),
+            "http"
+        );
+        for address in [
+            "file:///tmp/hex",
+            "https://user:secret@example.com",
+            "https://example.com/path",
+            "https://example.com/?token=secret",
+        ] {
+            assert!(validate_address(address).is_err(), "{address}");
+        }
+    }
 
     fn with_support_dir(test: impl FnOnce()) {
         let directory = std::env::temp_dir().join(format!("hex-remote-{}", random_hex(6).unwrap()));

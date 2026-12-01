@@ -1,5 +1,11 @@
 # Hex
 
+> **Unofficial Hex Remote fork.** Tracks upstream Hex and adds Android dictation
+> through a paired computer using Carl Assmann's remote protocol. It works with
+> your existing LAN, VPN or HTTPS proxy; no VPN is bundled or required.
+> See [setup, builds and fork maintenance](docs/android-remote.md).
+> The upstream downloads below do **not** include these fork changes.
+
 <a href="https://opencode.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="https://opencode.ai/brand/badges/opencode-built-with-g-dark-20.svg"><img alt="Built with OpenCode" src="https://opencode.ai/brand/badges/opencode-built-with-g-light-20.svg" height="20" /></picture></a>
 
 Hex is local voice dictation for Mac, Windows and Linux. Hold a key, speak, and

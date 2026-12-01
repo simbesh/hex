@@ -8,6 +8,7 @@ impl Feature {
     /// The card's title.
     pub const fn title(self) -> &'static str {
         match self {
+            Self::RemoteDevices => "Remote devices",
             Self::VoiceFilter => "Voice Filter",
             Self::LiveText => "Live text",
             Self::FasterLiveText => "Faster live text",
@@ -118,6 +119,7 @@ impl Feature {
     /// The card's one line, under its title.
     pub const fn summary(self) -> &'static str {
         match self {
+            Self::RemoteDevices => "Transcribe for your other devices",
             Self::VoiceFilter => "A Hex Microphone other apps can pick, with live voice filters",
             Self::LiveText => {
                 "Show your words next to the small recording indicator (Dictation HUD) as you speak, before the text is pasted"

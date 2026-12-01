@@ -1,4 +1,4 @@
-//! The remote listener: what paired devices reach through `tailscale serve`.
+//! The remote listener: what paired devices reach over a user-configured network.
 //! It shares the local API's transcription service but answers only these
 //! routes, authenticated by a paired device's token (`remote::pairing`), never
 //! the local API token:
@@ -47,7 +47,8 @@ mod timed;
 /// The remote listener for paired devices; Hex runs on without it.
 pub(super) fn start_listener(context: Arc<HttpContext>) -> Option<JoinHandle<()>> {
     let port = crate::remote::pairing::port();
-    let listener = TcpListener::bind(("127.0.0.1", port))
+    let address = crate::remote::pairing::listen_address().ok()?;
+    let listener = TcpListener::bind((address, port))
         .and_then(|listener| listener.set_nonblocking(true).map(|()| listener))
         .inspect_err(|error| tracing::warn!(%error, port, "remote listener is unavailable"))
         .ok()?;

@@ -1067,6 +1067,7 @@ fn row_key(lab: Lab) -> &'static str {
         Lab::Annotate => return "lab-annotate",
     };
     match feature {
+        Feature::RemoteDevices => "lab-remote-devices",
         Feature::VoiceFilter => "lab-voice-filter",
         Feature::LiveText => "lab-live-text",
         Feature::FasterLiveText => "lab-faster-live-text",

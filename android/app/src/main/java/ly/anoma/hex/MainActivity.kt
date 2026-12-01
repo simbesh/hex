@@ -62,6 +62,7 @@ internal enum class Next(val label: Int) {
 }
 
 class MainActivity : ComponentActivity() {
+    private var remoteName by mutableStateOf<String?>(null)
     companion object {
         /** The keyboard's Settings tool opens Hex on this page, not Home: [PAGE_KEYBOARD] names it. */
         const val EXTRA_PAGE = "ly.anoma.hex.extra.page"
@@ -129,7 +130,8 @@ class MainActivity : ComponentActivity() {
                 else SetupScreen(page, setup, ::go, ::askForMic,
                     enable = { enabling = true; startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
                     choose = { imm.showInputMethodPicker() }, model = model, download = ::downloadModel, rowAction = ::modelRowAction,
-                    language = remember(LocalConfiguration.current) { speech.phoneLanguage })
+                    language = remember(LocalConfiguration.current) { speech.phoneLanguage }, remoteName = remoteName,
+                    pairComputer = { startActivity(Intent(this, ly.anoma.hex.remote.RemoteSettingsActivity::class.java)) })
             }
         }
     }
@@ -144,7 +146,10 @@ class MainActivity : ComponentActivity() {
         }
     }
     /** The speech model's download, from setup's first tap: it waits for Wi-Fi on mobile data (ModelStore). */
-    private fun downloadModel() = ModelStore.small.download(this)
+    private fun downloadModel() {
+        val remote = ly.anoma.hex.remote.RemoteStore(this)
+        if (!remote.enabled || !remote.paired) ModelStore.small.download(this)
+    }
     /** The speech model row's action: Download or Try again, or, while it waits for Wi-Fi, the download on mobile data. */
     private fun modelRowAction() {
         if (ModelStore.small.state.value == ModelStore.State.WaitingForWifi) ModelStore.small.useMobileData(this)
@@ -173,8 +178,10 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() {
         super.onResume(); refresh(); Updates.appOpened(this)
+        val remote = ly.anoma.hex.remote.RemoteStore(this)
+        remoteName = remote.metadata()?.first?.takeIf { remote.enabled }
         // Labs › Pick the English model for this phone acts here, on a Hex screen, never from the keyboard.
-        ModelChoiceStore(this).opened()
+        if (remoteName == null) ModelChoiceStore(this).opened()
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -206,7 +213,7 @@ internal fun HexTheme(content: @Composable () -> Unit) {
 @Composable
 private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> Unit, enable: () -> Unit, choose: () -> Unit,
                         model: ModelStore.State, download: () -> Unit, rowAction: () -> Unit,
-                        language: PhoneLanguage) {
+                        language: PhoneLanguage, remoteName: String?, pairComputer: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var text by remember(page) { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -223,7 +230,7 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    if (page == 2) Practice(text, { text = it }, setup, choose, model)
+                    if (page == 2) Practice(text, { text = it }, setup, choose, model, remoteName)
                     else {
                         // Moves on by itself once the last step is done here, as iPhone Hex's setup does
                         // (not when Back returns to a page that was already done).
@@ -233,7 +240,7 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                             wasReady = setup.ready
                         }
                         Spacer(Modifier.height(20.dp))
-                        OnDevice()
+                        if (remoteName == null) OnDevice() else Detail(stringResource(R.string.remote_using, remoteName))
                         Spacer(Modifier.height(14.dp))
                         Heading(stringResource(R.string.setup_welcome_title))
                         Spacer(Modifier.height(24.dp))
@@ -248,10 +255,12 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                                 else -> R.string.setup_keyboard_off
                             }), setup.chosen)
                             HorizontalDivider(color = colors.outline)
-                            ModelRow(model, rowAction)
+                            if (remoteName == null) ModelRow(model, rowAction)
+                            else SetupRow(stringResource(R.string.remote_title), remoteName, true)
                             HorizontalDivider(color = colors.outline)
                             SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
                         }
+                        TextButton(onClick = pairComputer) { Text(stringResource(R.string.remote_title)) }
                         // Said before Android's own warning, which every keyboard gets, so it isn't a surprise.
                         if (setup.next == Next.Keyboard) Detail(stringResource(R.string.setup_keyboard_warning))
                         Spacer(Modifier.height(16.dp))
@@ -288,7 +297,8 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
 /** The try page: a field with Hex's keyboard up. A first dictation is confirmed, and when the smaller built-in model
  * wrote it (the download still running), that is said too, so its result isn't taken for Hex's own. */
 @Composable
-private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choose: () -> Unit, model: ModelStore.State) {
+private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choose: () -> Unit, model: ModelStore.State,
+                     remoteName: String?) {
     val keyboard = LocalSoftwareKeyboardController.current
     Spacer(Modifier.height(16.dp))
     Heading(stringResource(R.string.setup_try_title))
@@ -317,6 +327,7 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
             builtIn = model != ModelStore.State.Ready
     }
     val note = when {
+        remoteName != null -> stringResource(R.string.remote_using, remoteName)
         builtIn == true -> when (model) {
             is ModelStore.State.Loading -> stringResource(R.string.setup_try_built_in_loading, model.percent)
             ModelStore.State.Ready -> stringResource(R.string.setup_try_built_in_ready)
