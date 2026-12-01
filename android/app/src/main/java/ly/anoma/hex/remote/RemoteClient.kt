@@ -13,6 +13,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
 
+internal data class RemoteServiceInfo(val version: String, val fork: String, val model: String, val language: String,
+    val modelLoaded: Boolean, val mode: String, val cleanup: Boolean, val transformations: Int, val backend: String, val computeDevice: String)
+
 internal class PairingResult(val token: String, val machineId: String, val name: String)
 internal class RemoteTranscript(val text: String, val raw: String)
 
@@ -53,6 +56,18 @@ internal class RemoteClient(private val endpoint: RemoteEndpoint) {
         catch (_: Exception) { throw RemoteFailure(RemoteProblem.Response) }
     }
 
+    fun serviceInfo(token: String): RemoteServiceInfo {
+        val json = request(Request.Builder().url(endpoint.url.resolve("remote/settings")!!)
+            .header("Authorization", "Bearer $token").header("X-Hex-Application", "Android").get().build(), pairing = false)
+        return try {
+            RemoteServiceInfo(json.getString("version"), json.optString("fork"), json.getString("model"),
+                json.getString("language"), json.getBoolean("modelLoaded"), json.getString("mode"),
+                json.getBoolean("cleanup"), json.getInt("transformations"),
+                json.optString("backend", "").takeUnless { it == "null" }.orEmpty(),
+                json.optString("computeDevice", "").takeUnless { it == "null" }.orEmpty())
+        } catch (_: Exception) { throw RemoteFailure(RemoteProblem.Response) }
+    }
+
     fun transcribe(token: String, pcm: ShortArray, count: Int): RemoteTranscript {
         val request = Request.Builder().url(endpoint.url.resolve("remote/dictations?progress=1")!!)
             .header("Authorization", "Bearer $token").header("X-Hex-Application", "Android")
@@ -72,6 +87,7 @@ internal class RemoteClient(private val endpoint: RemoteEndpoint) {
                 if (response.code != 200) throw RemoteFailure(when (response.code) {
                     401 -> RemoteProblem.NotPaired
                     403 -> if (pairing) RemoteProblem.PairingCode else RemoteProblem.NotPaired
+                    404 -> if (request.method == "GET") RemoteProblem.Unsupported else RemoteProblem.Response
                     409, 429 -> RemoteProblem.Busy
                     503 -> RemoteProblem.Model
                     else -> RemoteProblem.Response

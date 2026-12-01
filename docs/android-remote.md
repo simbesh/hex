@@ -28,7 +28,15 @@ the small fallback model. Recording and text stay in memory on the phone.
 
 ## Run this fork's desktop server
 
-Enable **Labs → Remote devices**, or use:
+Enable **Labs → Remote devices**, then open **Manage devices…**. Enter the
+computer address and private listen IP, choose **Pair device**, and scan the
+QR on your phone. Use **Restart Hex** after enabling or changing the listener.
+Keep the pairing window open until the phone connects. Paired devices appear
+in this window with their pairing date; **Remove…** revokes their access after
+confirmation. The sidebar identifies this build as an **Unofficial fork**
+below the version and links to its source.
+
+The CLI remains available:
 
 ```sh
 hex settings set labs.remote_devices true
@@ -54,6 +62,15 @@ or your existing encrypted VPN. The client checks literal IPs and every DNS
 answer against its private-address policy, uses no HTTP proxy, and refuses
 redirects. Public addresses require HTTPS. No self-signed-certificate bypass
 is provided.
+
+## View computer settings
+
+A connected phone shows the server version, fork, speech model, loaded state,
+compute device, language, selected Mode, AI cleanup state and transformation
+count. **Refresh settings** fetches the current values. These settings are
+view-only; change them on the computer. Older servers without this endpoint
+can still transcribe. Only paired devices can read this summary, and it never
+includes credentials, prompts or vocabulary contents.
 
 ## Build Android
 

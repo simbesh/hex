@@ -31,3 +31,23 @@ The downloadable APK is a debug-signed development build, not a Play Store
 release. Physical-phone microphone, battery, and camera QR scanning still
 need verification on the target phone. Existing network/VPN configuration is
 used unchanged; this fork installs or starts no VPN.
+
+## Desktop pairing and Android settings follow-up
+
+- All 893 desktop UI tests passed (four ignored), including pairing dialog,
+  Labs gating, device removal confirmation and fork-label checks. Updated
+  sidebar goldens and new light/dark pairing scenes accompany the change.
+- All 464 Android JVM tests passed. The settings request tests cover bearer
+  authentication, read-only GET, malformed data, revoked access and older
+  servers without the endpoint.
+- The final remote-focused run passed 41 Hex and five router cases (one
+  router case ignored). Clippy and code-shape checks passed.
+- Live HTTP checks verified unauthorized access is rejected, paired clients
+  receive only the service summary, POST is unsupported, and revocation
+  immediately rejects the same token.
+- The Android emulator paired through the app and displayed the loaded
+  desktop model, compute device and processing settings. The desktop QR
+  screenshot decoded successfully. Light/dark pairing screens and the
+  Android read-only settings card were visually inspected.
+- Version 0.2.4 is an ARM64 debug APK using the existing signing key; its
+  signature, version, package ID and minimum Android version were checked.

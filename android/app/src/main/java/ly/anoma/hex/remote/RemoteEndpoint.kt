@@ -49,7 +49,7 @@ internal class RemoteEndpoint private constructor(val url: HttpUrl, val allowHtt
     }
 }
 
-internal enum class RemoteProblem { Address, Unreachable, Timeout, PairingCode, NotPaired, Busy, Model, Response, Cancelled, Storage }
+internal enum class RemoteProblem { Address, Unreachable, Timeout, PairingCode, NotPaired, Busy, Model, Response, Cancelled, Storage, Unsupported }
 internal class RemoteFailure(val problem: RemoteProblem) : java.io.IOException(problem.name)
 
 /** Deliberately not a data class: generated toString must never expose a device token. */

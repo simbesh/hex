@@ -4612,3 +4612,5 @@ fn fluid_speech_pros_details_list_only_the_fleurs_rows_its_card_publishes() {
     );
     assert!(rt.find("published-toggle").is_some());
 }
+
+mod remote_devices;

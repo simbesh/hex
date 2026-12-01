@@ -423,6 +423,16 @@ impl Profiles {
         selected.map_or(&self.default, |selected| &selected.profile)
     }
 
+    /// Safe read-only summary for a paired device; no prompts, rules or vocabulary contents.
+    pub(crate) fn remote_summary(&self, context: &ContextSnapshot) -> (String, bool, usize) {
+        let profile = self.select(context);
+        (
+            profile.name.clone(),
+            profile.ai_enabled,
+            profile.transformations.len(),
+        )
+    }
+
     /// The selected mode's own vocabulary.
     pub(crate) fn vocabulary_for(&self, context: &ContextSnapshot) -> Vec<VocabularyEntry> {
         self.select(context).vocabulary.clone()

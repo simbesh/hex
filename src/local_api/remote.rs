@@ -42,6 +42,7 @@ use super::{
 mod journal;
 mod progress;
 mod rewrite;
+mod settings;
 mod timed;
 
 /// The remote listener for paired devices; Hex runs on without it.
@@ -144,6 +145,7 @@ pub(super) fn handle_request(request: HttpRequest, context: &HttpContext) -> Req
         }),
         ("POST", "/remote/dictations") => dictation_action(request, query == "progress=1"),
         ("POST", "/remote/transcriptions") => timed::action(request),
+        ("GET", "/remote/settings") => RequestAction::Respond(settings::read(&request, context)),
         ("GET", "/remote/vocabulary") => match paired_device(&request) {
             Some(_) => RequestAction::Respond(vocabulary(None)),
             None => RequestAction::Respond(HttpResponse::code(401, "not-paired")),

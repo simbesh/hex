@@ -38,6 +38,7 @@ mod lists;
 pub(crate) mod live_text;
 pub(crate) mod meeting_capsules;
 mod meetings;
+mod remote_devices;
 pub(crate) use self::meetings::meeting_import_failed;
 #[cfg(hex_capture)]
 mod captures;
@@ -521,6 +522,7 @@ enum Modal {
     Picker,
     Explainer,
     SoundSets,
+    RemoteDevices,
     Vocabulary,
     Calls,
     HistoryStats,
@@ -640,6 +642,7 @@ pub(crate) struct Ui {
     found: found::FoundState,
     explainer: explainer::Explainer,
     sound_sets: sound_sets::SoundSets,
+    remote_devices: remote_devices::State,
     /// Meetings › Settings' Calls sheet and the calls Hex has seen.
     calls: calls::Calls,
     /// Meetings › Computer audio's app and output lists (Labs).
@@ -779,6 +782,7 @@ impl Ui {
             found: found::FoundState::default(),
             explainer: explainer::Explainer::default(),
             sound_sets: sound_sets::SoundSets::default(),
+            remote_devices: remote_devices::State::default(),
             calls: calls::Calls::default(),
             meeting_audio: meetings::audio_source::Listing::default(),
             #[cfg(hex_capture)]
@@ -1120,6 +1124,7 @@ impl Ui {
             Modal::Picker => picker::on_close(self),
             Modal::Explainer => {}
             Modal::SoundSets => sound_sets::on_close(self),
+            Modal::RemoteDevices => remote_devices::on_close(self),
             Modal::Vocabulary => vocabulary::on_close(self),
             Modal::Calls => calls::on_close(self),
             Modal::HistoryStats => {}
@@ -1419,6 +1424,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     let visible = ui.window.as_ref().is_none_or(rune::AppHandle::is_visible);
     changed |= explainer::poll(ui, clock, visible, tx);
     changed |= sound_sets::poll(ui, clock, tx);
+    changed |= remote_devices::poll(ui, clock);
     changed |= calls::poll(ui, clock, visible);
     #[cfg(hex_capture)]
     {
@@ -1525,6 +1531,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Some(Modal::Picker) => layer.extend(picker::modal(ui, p)),
         Some(Modal::Explainer) => layer.extend(explainer::modal(ui, cx, p)),
         Some(Modal::SoundSets) => layer.extend(sound_sets::modal(ui, p)),
+        Some(Modal::RemoteDevices) => layer.extend(remote_devices::modal(ui, p)),
         Some(Modal::Vocabulary) => layer.extend(vocabulary::modal(ui, p)),
         Some(Modal::Calls) => layer.extend(calls::modal(ui, p)),
         Some(Modal::HistoryStats) => {
