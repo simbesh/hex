@@ -88,6 +88,10 @@ val requirePreviewKey by tasks.registering {
 }
 // A Hex Preview build's number: android/scripts/preview-release.sh passes the count of dev's commits up to the
 // commit it builds, which only grows. A local build without it is build 1 and updates to any published one.
+// Fork APK releases retain the upstream version below. Android upgrades use a separate,
+// increasing code; CI passes its workflow run number + 7 (the last legacy APK code).
+val forkBuild = providers.gradleProperty("hexForkBuild").orNull?.toInt() ?: 8
+check(forkBuild in 8..2_100_000_000) { "hexForkBuild must be between 8 and 2100000000" }
 val previewBuild = providers.gradleProperty("hexPreviewBuild").orNull?.toInt() ?: 1
 val previewChannel = providers.gradleProperty("hexPreviewChannel").orNull
     ?: "https://raw.githubusercontent.com/anomalyco/hex/android-preview/latest.json"
@@ -105,8 +109,8 @@ android {
         applicationId = "ly.anoma.hex"
         minSdk = 31
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.2.4"
+        versionCode = 6
+        versionName = "0.2.3"
         buildConfigField("String", "FEEDBACK_KEY", "\"$feedbackKey\"")
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
@@ -182,6 +186,10 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        val name = "${android.defaultConfig.versionName}+simbesh.$forkBuild"
+        variant.outputs.forEach { it.versionCode.set(forkBuild); it.versionName.set(name) }
+    }
     onVariants(selector().withBuildType("preview")) { variant ->
         val name = "${android.defaultConfig.versionName}-preview.$previewBuild"
         variant.outputs.forEach { it.versionCode.set(previewBuild); it.versionName.set(name) }

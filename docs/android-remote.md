@@ -85,6 +85,31 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Fork versions and automated releases
+
+The default Android version fields track the imported upstream Android version
+(currently `0.2.3`, at the base in `docs/remote-upstream.json`). Remote debug
+APKs append `+simbesh.<build>` to that version. `hexForkBuild` supplies both the
+suffix and Android's increasing version code; local builds default to 8.
+For example, `-PhexForkBuild=8` builds `0.2.3+simbesh.8`, which can update the
+older `0.2.4` APK because its internal code was 7. Never lower the internal
+code when importing a new upstream version.
+
+The **Android fork release** workflow publishes an ARM64 development APK and
+`SHA256SUMS` to this fork's GitHub Releases after Android-related changes merge
+into `dev`. It can also be run manually on `dev`. Releases are marked as
+prereleases, with tags such as `android-v0.2.3+simbesh.8`. The workflow's run
+number plus 7 supplies the build number; retain the workflow identity and this
+offset so codes stay increasing. Failed runs may leave gaps. Reruns never
+overwrite a published release; use a new manual run for another build.
+
+Build and JVM-test jobs have no signing secrets. A separate publish job
+checks the artifact hashes, signs with `HEX_REMOTE_KEYSTORE_BASE64`, verifies
+the expected certificate (`HEX_REMOTE_CERTIFICATE_SHA256` repository variable),
+and uploads the APK and its checksum. That key is the same development key as
+existing Hex Remote installations. Keep its private backup; changing it breaks
+in-place upgrades. No source checkout or Gradle code runs in the signing job.
+
 The default ABI is ARM64 for phones. These development APKs use application
 ID `ly.anoma.hex.remote` and the name **Hex Remote**, so they coexist with
 official Hex and Hex Preview. They are signed with the builder's debug key,

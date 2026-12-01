@@ -1,0 +1,137 @@
+name: Android fork release
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'android/**'
+      - 'resources/audio/sounds/**'
+      - 'tests/fixtures/hex-words/**'
+      - '.github/workflows/android-fork-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-fork-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'simbesh/hex' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      checksum: ${{ steps.package.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android toolchain
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Test and build ARM64 APK without release credentials
+        run: android/gradlew -p android --no-daemon -PhexForkBuild=$((GITHUB_RUN_NUMBER + 7)) :app:testDebugUnitTest :app:assembleDebug
+      - name: Package build artifact
+        id: package
+        run: |
+          mkdir artifact
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifact/app.apk
+          cp android/app/build/outputs/apk/debug/output-metadata.json artifact/metadata.json
+          cd artifact
+          sha256sum app.apk metadata.json > SHA256SUMS
+          echo "checksum=$(sha256sum SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-fork-build
+          path: artifact/
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # No source checkout or Gradle execution in the credential-bearing job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-fork-build
+          path: artifact
+      - name: Verify build checksums and APK metadata
+        env:
+          EXPECTED_CHECKSUM: ${{ needs.build.outputs.checksum }}
+        run: |
+          cd artifact
+          printf '%s  SHA256SUMS\n' "$EXPECTED_CHECKSUM" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          data = json.loads(Path('metadata.json').read_text())
+          assert data['applicationId'] == 'ly.anoma.hex.remote'
+          assert len(data['elements']) == 1
+          apk = data['elements'][0]
+          code = int(os.environ['GITHUB_RUN_NUMBER']) + 7
+          version = apk['versionName']
+          assert apk['versionCode'] == code
+          assert re.fullmatch(r'\d+\.\d+\.\d+\+simbesh\.' + str(code), version)
+          with open(os.environ['GITHUB_ENV'], 'a') as out:
+              out.write(f'APK_VERSION={version}\nAPK_FILE=hex-remote-{version}-arm64.apk\n')
+          PY
+      - name: Install signing tools
+        run: sdkmanager 'build-tools;36.0.0'
+      - name: Sign with the existing fork key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HEX_REMOTE_KEYSTORE_BASE64 }}
+          EXPECTED_CERTIFICATE: ${{ vars.HEX_REMOTE_CERTIFICATE_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64"
+          test -n "$EXPECTED_CERTIFICATE"
+          umask 077
+          key="$RUNNER_TEMP/hex-remote.keystore"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          mkdir signed
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$key" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out "signed/$APK_FILE" artifact/app.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "signed/$APK_FILE" > "$RUNNER_TEMP/certificate.txt"
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/certificate.txt")
+          test "$actual" = "$EXPECTED_CERTIFICATE"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "signed/$APK_FILE" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ly.anoma.hex.remote' versionCode='$((GITHUB_RUN_NUMBER + 7))' versionName='$APK_VERSION'" "$RUNNER_TEMP/badging.txt"
+          grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
+          cd signed
+          sha256sum "$APK_FILE" > SHA256SUMS
+      - name: Publish fork prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="android-v$APK_VERSION"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF_NOTES
+          Hex Remote **$APK_VERSION** for ARM64 phones running Android 12 or newer.
+
+          Based on upstream Android ${APK_VERSION%%+*}; fork build $((GITHUB_RUN_NUMBER + 7)).
+          Install the APK below to update Hex Remote while preserving its settings and pairing.
+          Application ID: ly.anoma.hex.remote. Signed with the existing fork development key.
+
+          This is an automated development APK, not a Play Store release. It has no automatic in-app updater.
+          Source commit: $GITHUB_SHA
+          Build and tests: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          EOF_NOTES
+          # Never replace a published tag or asset. A retry after publication fails safely.
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "Hex Remote $APK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$tag" "signed/$APK_FILE" signed/SHA256SUMS
+          gh release edit "$tag" --draft=false
