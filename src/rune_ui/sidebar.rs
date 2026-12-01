@@ -393,6 +393,21 @@ fn footer(ui: &Ui, p: Paint) -> El {
         .key("footer")
         .mt(8.0)
         .child(version)
+        .child(
+            line("fork-label", tr("Unofficial fork"), p.faint())
+                .role("link")
+                .label(tr("Unofficial fork"))
+                .focusable(true)
+                .hover(c.hover)
+                .press(c.pressed)
+                .on_press(|ui: &mut Ui| {
+                    if ui.live() {
+                        let _ = crate::desktop::opencode_catalog::open_url(
+                            "https://github.com/simbesh/hex",
+                        );
+                    }
+                }),
+        )
         .children(status)
         .children(sidebar_update::control(ui, p))
         .children(sidebar_update::notes(ui, p))

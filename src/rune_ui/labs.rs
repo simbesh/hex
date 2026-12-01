@@ -659,6 +659,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
         note: live_text_note(ui),
         ..live_text
     });
+    rows.push(row(Feature::RemoteDevices, Some(&GLOBE)));
     rows.push(row(Feature::FasterLiveText, None));
     rows.push(row(Feature::FailureNotices, None));
     rows.push(row(Feature::StopPhrase, None));
@@ -1252,6 +1253,13 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
         return None;
     }
     match entry.lab {
+        Lab::Feature(Feature::RemoteDevices) => Some(controls::button(
+            p,
+            "remote-manage",
+            tr("Manage devices…"),
+            controls::ButtonKind::Secondary,
+            |ui, _| super::remote_devices::open(ui),
+        )),
         Lab::Feature(Feature::UnloadIdle) => Some(
             row()
                 .key("unload-after")

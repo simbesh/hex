@@ -138,6 +138,27 @@ class RemoteClientTest {
         assertNull(RemoteEndpoint.pairingLink("hex-dictation://pair?host=x&host=y&code=x"))
     }
 
+    @Test fun `paired service settings are read only and authenticated`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"version":"3.5.2","fork":"example/hex","model":"Speech model","language":"en","modelLoaded":true,"mode":"Global","cleanup":false,"transformations":2}"""))
+            val info = client(server).serviceInfo(token)
+            assertEquals("Speech model", info.model)
+            assertTrue(info.modelLoaded)
+            assertEquals(2, info.transformations)
+            val request = server.takeRequest()!!
+            assertEquals("GET", request.method)
+            assertEquals("/remote/settings", request.path)
+            assertEquals("Bearer $token", request.getHeader("Authorization"))
+            assertEquals(0, request.bodySize)
+            server.enqueue(MockResponse().setResponseCode(404))
+            failed(RemoteProblem.Unsupported) { client(server).serviceInfo(token) }
+            server.enqueue(MockResponse().setResponseCode(401))
+            failed(RemoteProblem.NotPaired) { client(server).serviceInfo(token) }
+            server.enqueue(MockResponse().setBody("{}"))
+            failed(RemoteProblem.Response) { client(server).serviceInfo(token) }
+        }
+    }
+
     private class FakeLocal : Recognizer {
         var prepared = 0
         var decoded = 0

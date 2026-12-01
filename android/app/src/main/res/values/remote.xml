@@ -6,7 +6,7 @@
     <string name="remote_enable">Remote transcription</string>
     <string name="remote_enable_detail">Send dictations to your paired computer. This experimental feature is off by default.</string>
     <string name="remote_server_controls">The computer chooses the model, language, vocabulary and cleanup. Phone dictation settings apply only to local transcription.</string>
-    <string name="remote_pair_instructions">On your computer, run “hex remote pair”. Scan its QR code or enter the server address and one-time code below.</string>
+    <string name="remote_pair_instructions">On your computer, open Labs → Remote devices → Manage devices, then choose Pair device. Scan its QR code or enter the server address and one-time code below.</string>
     <string name="remote_scan">Scan pairing QR code</string>
     <string name="remote_scan_prompt">Scan the QR code shown by hex remote pair</string>
     <string name="remote_invalid_qr">This is not a Hex pairing code.</string>
@@ -30,4 +30,21 @@
     <string name="remote_error_response">The computer could not return a transcript.</string>
     <string name="remote_error_storage">The device token could not be saved or read securely. Pair again.</string>
     <string name="remote_error_connection">Cannot reach the computer. Check its address, remote service and your network connection.</string>
+    <string name="remote_service_details">Computer settings</string>
+    <string name="remote_loading">Loading settings…</string>
+    <string name="remote_model">Speech model</string>
+    <string name="remote_model_state">Model status</string>
+    <string name="remote_loaded">Loaded</string>
+    <string name="remote_not_loaded">Configured; not currently loaded</string>
+    <string name="remote_language">Language</string>
+    <string name="remote_mode">Output mode</string>
+    <string name="remote_cleanup">AI cleanup</string>
+    <string name="remote_transforms">Text transformations</string>
+    <string name="remote_version">Server version</string>
+    <string name="remote_on">On</string>
+    <string name="remote_off">Off</string>
+    <string name="remote_refresh">Refresh settings</string>
+    <string name="remote_read_only">View only. Change these settings on the computer. Settings can change before your next recording.</string>
+    <string name="remote_details_unsupported">This server does not provide settings. You can still dictate.</string>
+    <string name="remote_compute">Compute device</string>
 </resources>

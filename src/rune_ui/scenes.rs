@@ -25,6 +25,14 @@ pub(super) const SCENES: &[Scene] = &[
         ui.service = Service::Live(Box::new(backend));
         poll(ui, 0.0, &mut Tx::default());
     }),
+    ("remote-devices", |ui| {
+        *ui = portal_fixture();
+        remote_devices::fixture(ui, false);
+    }),
+    ("remote-devices-paired", |ui| {
+        *ui = portal_fixture();
+        remote_devices::fixture(ui, true);
+    }),
     ("portal", |ui| *ui = portal_fixture()),
     ("portal-mouse", |ui| {
         *ui = portal_fixture();

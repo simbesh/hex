@@ -20,18 +20,13 @@ fn remote_command(command: RemoteCli) -> color_eyre::Result<u8> {
                 "Enable Labs > Remote devices first: hex settings set labs.remote_devices true"
             );
             let address = pairing::validate_address(&address)?;
-            if let Some(ip) = listen {
-                pairing::set_listen(ip)?;
-            }
-            let was_enabled = pairing::enabled();
-            pairing::set_enabled(true)?;
+            let restart = pairing::configure(
+                address.as_str(),
+                &listen.unwrap_or(pairing::listen_address()?).to_string(),
+            )?;
             let code = pairing::issue_pairing_code()?;
             let port = pairing::port();
-            let mut link = url::Url::parse("hex-dictation://pair")?;
-            link.query_pairs_mut()
-                .append_pair("host", address.as_str())
-                .append_pair("code", &code);
-            let link = link.to_string();
+            let link = pairing::pairing_link(address.as_str(), &code)?;
             println!(
                 "Scan with Hex on your device to pair with {}:",
                 pairing::machine_label()
@@ -44,7 +39,7 @@ fn remote_command(command: RemoteCli) -> color_eyre::Result<u8> {
             println!();
             println!("The code works once, for five minutes.");
             println!("{link}");
-            if !was_enabled {
+            if restart {
                 println!();
                 println!("Restart Hex to start serving devices (hex restart).");
             }

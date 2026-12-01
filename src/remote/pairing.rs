@@ -37,17 +37,6 @@ pub fn listen_address() -> Result<std::net::IpAddr> {
         .unwrap_or(std::net::Ipv4Addr::LOCALHOST.into()))
 }
 
-pub fn set_listen(address: std::net::IpAddr) -> Result<()> {
-    color_eyre::eyre::ensure!(
-        private_address(address),
-        "Choose a loopback, LAN or private VPN IP, not a wildcard or public address"
-    );
-    update(|store| {
-        store.listen = Some(address);
-        Ok(())
-    })
-}
-
 fn private_address(address: std::net::IpAddr) -> bool {
     match address {
         std::net::IpAddr::V4(ip) => {
@@ -67,7 +56,8 @@ pub fn validate_address(address: &str) -> Result<url::Url> {
     };
     let url = url::Url::parse(&address)?;
     color_eyre::eyre::ensure!(
-        matches!(url.scheme(), "http" | "https")
+        address.len() <= 2048
+            && matches!(url.scheme(), "http" | "https")
             && url.host_str().is_some()
             && url.username().is_empty()
             && url.password().is_none()
@@ -92,6 +82,8 @@ struct Store {
     listen: Option<std::net::IpAddr>,
     #[serde(default)]
     pairing_codes: Vec<PairingCode>,
+    #[serde(default)]
+    address: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -142,6 +134,63 @@ pub fn set_enabled(enabled: bool) -> Result<()> {
         store.enabled = enabled;
         Ok(())
     })
+}
+
+/// The advertised origin survives reopening the desktop pairing sheet.
+pub fn address() -> Result<String> {
+    let store = load()?;
+    Ok(store.address.unwrap_or_else(|| {
+        format!(
+            "http://{}",
+            std::net::SocketAddr::new(
+                store.listen.unwrap_or(std::net::Ipv4Addr::LOCALHOST.into()),
+                port()
+            )
+        )
+    }))
+}
+
+/// Validate everything before saving; changing a listener needs a service restart.
+pub fn configure(address: &str, listen: &str) -> Result<bool> {
+    let address = validate_address(address)?.to_string();
+    let listen: std::net::IpAddr = listen.trim().parse()?;
+    color_eyre::eyre::ensure!(private_address(listen), "Choose a private interface");
+    let mut restart = false;
+    update(|store| {
+        restart = !store.enabled
+            || store.listen.unwrap_or(std::net::Ipv4Addr::LOCALHOST.into()) != listen;
+        store.enabled = true;
+        store.listen = Some(listen);
+        store.address = Some(address);
+        Ok(())
+    })?;
+    Ok(restart)
+}
+
+pub fn pairing_link(address: &str, code: &str) -> Result<String> {
+    let address = validate_address(address)?;
+    let mut link = url::Url::parse("hex-dictation://pair")?;
+    link.query_pairs_mut()
+        .append_pair("host", address.as_str())
+        .append_pair("code", code);
+    Ok(link.to_string())
+}
+
+/// Closing or regenerating a desktop invitation invalidates only that invitation.
+pub fn cancel_code(code: &str) -> Result<()> {
+    let hash = sha256(&normalize_code(code));
+    update(|store| {
+        store.pairing_codes.retain(|c| c.code_hash != hash);
+        Ok(())
+    })
+}
+
+pub fn code_pending(code: &str) -> Result<bool> {
+    let hash = sha256(&normalize_code(code));
+    Ok(load()?
+        .pairing_codes
+        .iter()
+        .any(|c| c.code_hash == hash && c.expires_at_ms > now_ms()))
 }
 
 /// A new one-time code, valid for `PAIRING_CODE_LIFETIME_MS`.
@@ -390,6 +439,20 @@ mod tests {
     #[test]
     fn a_pairing_code_works_once_and_its_device_can_be_revoked() {
         with_support_dir(|| {
+            assert!(configure("http://192.168.1.20:47831", "0.0.0.0").is_err());
+            assert!(!enabled());
+            assert!(configure("http://192.168.1.20:47831", "192.168.1.20").unwrap());
+            assert!(!configure("http://192.168.1.20:47831", "192.168.1.20").unwrap());
+            assert_eq!(address().unwrap(), "http://192.168.1.20:47831/");
+            let discarded = issue_pairing_code().unwrap();
+            assert!(code_pending(&discarded).unwrap());
+            cancel_code(&discarded).unwrap();
+            assert!(!code_pending(&discarded).unwrap());
+            assert!(
+                redeem_pairing_code(&discarded, "Android")
+                    .unwrap()
+                    .is_none()
+            );
             let code = issue_pairing_code().unwrap();
             assert_eq!(code.len(), CODE_LENGTH);
 

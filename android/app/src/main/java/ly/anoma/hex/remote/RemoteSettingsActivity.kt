@@ -62,7 +62,25 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
     var problem by remember { mutableStateOf<RemoteProblem?>(null) }
     var scanFailed by remember { mutableStateOf(false) }
     var operation by remember { mutableStateOf<RemoteClient?>(null) }
+    var info by remember { mutableStateOf<RemoteServiceInfo?>(null) }
+    var infoError by remember { mutableStateOf<RemoteProblem?>(null) }
+    var infoBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val refreshInfo: () -> Unit = {
+        scope.launch {
+            infoBusy = true; infoError = null; info = null
+            try {
+                val target = store.selection() ?: throw RemoteFailure(RemoteProblem.NotPaired)
+                val client = RemoteClient(RemoteEndpoint.parse(target.address, target.allowHttp))
+                operation = client
+                info = withContext(Dispatchers.IO) { client.serviceInfo(target.token) }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: RemoteFailure) { infoError = error.problem }
+            finally { operation = null; infoBusy = false }
+        }
+    }
+    LaunchedEffect(metadata, enabled) { if (metadata != null && enabled) refreshInfo() }
+
     DisposableEffect(Unit) { onDispose { operation?.cancel() } }
     val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let { contents ->
@@ -90,6 +108,24 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                 Action(stringResource(R.string.remote_forget)) {
                     store.forget(); metadata = null; enabled = false; address = ""; code = ""; showPairing = true
                 }
+            }
+            Card {
+                Entry(stringResource(R.string.remote_service_details), value = "", titleLines = 2)
+                if (infoBusy) Label(stringResource(R.string.remote_loading), muted = true)
+                info?.let { service ->
+                    Entry(stringResource(R.string.remote_model), service.model, value = "", noteLines = 3)
+                    Entry(stringResource(R.string.remote_model_state), stringResource(if (service.modelLoaded) R.string.remote_loaded else R.string.remote_not_loaded), value = "", noteLines = 3)
+                    if (service.backend.isNotBlank()) Entry(stringResource(R.string.remote_compute),
+                        listOf(service.backend, service.computeDevice).filter { it.isNotBlank() }.joinToString(" · "), value = "", noteLines = 4)
+                    Entry(stringResource(R.string.remote_language), service.language, value = "")
+                    Entry(stringResource(R.string.remote_mode), service.mode, value = "", noteLines = 3)
+                    Entry(stringResource(R.string.remote_cleanup), stringResource(if (service.cleanup) R.string.remote_on else R.string.remote_off), value = "")
+                    Entry(stringResource(R.string.remote_transforms), service.transformations.toString(), value = "")
+                    Entry(stringResource(R.string.remote_version), service.version + service.fork.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), value = "", noteLines = 3)
+                }
+                infoError?.let { Label(stringResource(messageFor(it)), lines = Int.MAX_VALUE) }
+                if (!infoBusy && enabled) Action(stringResource(R.string.remote_refresh), refreshInfo)
+                Label(stringResource(R.string.remote_read_only), muted = true, lines = Int.MAX_VALUE)
             }
         } else {
             Label(stringResource(R.string.remote_pair_instructions), muted = true, lines = Int.MAX_VALUE)
@@ -127,7 +163,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                                 val endpoint = RemoteEndpoint.parse(address, allowHttp)
                                 val client = RemoteClient(endpoint)
                                 operation = client
-                                val paired = withContext(Dispatchers.IO) { client.pair(code, "Android") }
+                                val paired = withContext(Dispatchers.IO) { client.pair(code, android.os.Build.MODEL) }
                                 ensureActive()
                                 withContext(Dispatchers.IO) { store.save(endpoint, paired) }
                                 metadata = store.metadata(); code = ""; showPairing = false
@@ -162,6 +198,7 @@ private fun RemoteField(label: String, value: String, enabled: Boolean, type: Ke
 }
 
 internal fun messageFor(problem: RemoteProblem) = when (problem) {
+    RemoteProblem.Unsupported -> R.string.remote_details_unsupported
     RemoteProblem.Address -> R.string.remote_error_address
     RemoteProblem.PairingCode -> R.string.remote_error_code
     RemoteProblem.NotPaired -> R.string.remote_error_revoked
