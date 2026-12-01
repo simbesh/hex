@@ -1,0 +1,18 @@
+<resources>
+    <string name="fork_update_available">Oppdatering for Hex Remote tilgjengelig</string>
+    <string name="fork_update_auto">Se etter oppdateringer automatisk</string>
+    <string name="fork_update_auto_detail">Se etter utgivelser fra simbesh/hex når appen åpnes, høyst hver sjette time. Nedlasting starter bare når du velger det.</string>
+    <string name="fork_update_check">Se etter oppdateringer</string>
+    <string name="fork_update_installed">Installert: %1$s</string>
+    <string name="fork_update_checking">Sjekker…</string>
+    <string name="fork_update_current">Oppdatert</string>
+    <string name="fork_update_check_failed">Sjekken mislyktes. Prøv igjen.</string>
+    <string name="fork_update_download">Last ned oppdatering</string>
+    <string name="fork_update_downloading">Laster ned… %1$d%%</string>
+    <string name="fork_update_cancel">Avbryt nedlasting</string>
+    <string name="fork_update_verifying">Kontrollerer oppdateringen…</string>
+    <string name="fork_update_install">Installer oppdatering</string>
+    <string name="fork_update_permission">Tillat installasjoner fra Hex Remote i Android-innstillingene, og kom så tilbake hit.</string>
+    <string name="fork_update_download_failed">Kunne ikke laste ned eller kontrollere oppdateringen. Sjekk tilkoblingen og prøv igjen.</string>
+    <string name="fork_update_install_note">Android spør før installasjon. Innstillingene og den parede datamaskinen beholdes.</string>
+</resources>

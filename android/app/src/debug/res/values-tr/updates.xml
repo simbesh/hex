@@ -1,0 +1,18 @@
+<resources>
+    <string name="fork_update_available">Hex Remote güncellemesi mevcut</string>
+    <string name="fork_update_auto">Güncellemeleri otomatik denetle</string>
+    <string name="fork_update_auto_detail">Uygulamayı açtığınızda en fazla altı saatte bir simbesh/hex sürümlerini denetler. İndirmeler yalnızca siz seçtiğinizde başlar.</string>
+    <string name="fork_update_check">Güncellemeleri denetle</string>
+    <string name="fork_update_installed">Yüklü: %1$s</string>
+    <string name="fork_update_checking">Denetleniyor…</string>
+    <string name="fork_update_current">Güncel</string>
+    <string name="fork_update_check_failed">Denetleme başarısız. Tekrar deneyin.</string>
+    <string name="fork_update_download">Güncellemeyi indir</string>
+    <string name="fork_update_downloading">İndiriliyor… %1$d%%</string>
+    <string name="fork_update_cancel">İndirmeyi iptal et</string>
+    <string name="fork_update_verifying">Güncelleme doğrulanıyor…</string>
+    <string name="fork_update_install">Güncellemeyi yükle</string>
+    <string name="fork_update_permission">Android ayarlarında Hex Remote kaynağından yüklemeye izin verin, ardından buraya dönün.</string>
+    <string name="fork_update_download_failed">Bu güncelleme indirilemedi veya doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="fork_update_install_note">Android yüklemeden önce onay ister. Ayarlarınız ve eşleştirilmiş bilgisayarınız korunur.</string>
+</resources>

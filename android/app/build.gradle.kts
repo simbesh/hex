@@ -163,7 +163,7 @@ android {
             buildConfigField("boolean", "DIAGNOSTICS", "true")
         }
     }
-    sourceSets["debug"].java.srcDir("src/play/java")
+    sourceSets["debug"].java.srcDir("src/fork/java")
     sourceSets["release"].java.srcDir("src/play/java")
     // Labs › Diagnostics' speed-test clip ships only where the page does.
     sourceSets["debug"].assets.srcDir("src/diagnostics/assets")
