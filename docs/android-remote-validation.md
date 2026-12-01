@@ -51,3 +51,24 @@ used unchanged; this fork installs or starts no VPN.
   Android read-only settings card were visually inspected.
 - Version 0.2.4 is an ARM64 debug APK using the existing signing key; its
   signature, version, package ID and minimum Android version were checked.
+
+## Device identity and deferred last-used tracking
+
+- 468 Android JVM tests passed, including configured-name preference,
+  manufacturer/model fallback, timestamped emulator names and the separate
+  platform field in pairing requests.
+- 45 Hex remote tests and five router tests passed (one router case ignored);
+  all 33 translation tests passed. Desktop clippy and source-shape checks passed.
+- Live tests held the pairing-store lock while receiving progress dictation,
+  plain dictation and timed transcription responses. Each full response
+  completed before the lock was released; last-used persistence followed the
+  release. Settings reads and invalid audio did not advance last-used time.
+- Socket tests verify that transcript bytes and EOF precede blocked
+  bookkeeping. Store tests cover legacy records, monotonic timestamps and
+  revocation racing with a delayed usage update.
+- The Android emulator paired through its real form and persisted an
+  Android-emulated UTC timestamp name and a separate Android platform. Updated
+  desktop device detail goldens were inspected in light and dark themes.
+- Response-path audit moved completion logs after delivery, avoided journal-only
+  copies when journaling is disabled, and replaced migration/runtime-applying
+  settings loads with read-only reads during transcription processing.

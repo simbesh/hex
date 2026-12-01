@@ -93,6 +93,10 @@ pub struct Device {
     pub label: String,
     token_hash: String,
     pub paired_at_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_at_ms: Option<u64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -210,7 +214,11 @@ pub fn issue_pairing_code() -> Result<String> {
 
 /// Spends `code` once and returns the new device's token, or `None` for an
 /// unknown or expired code.
-pub fn redeem_pairing_code(code: &str, label: &str) -> Result<Option<Pairing>> {
+pub fn redeem_pairing_code(
+    code: &str,
+    label: &str,
+    platform: Option<&str>,
+) -> Result<Option<Pairing>> {
     let code_hash = sha256(&normalize_code(code));
     let token = random_token()?;
     let device = Device {
@@ -218,6 +226,10 @@ pub fn redeem_pairing_code(code: &str, label: &str) -> Result<Option<Pairing>> {
         label: label.trim().chars().take(64).collect(),
         token_hash: sha256(&token),
         paired_at_ms: now_ms(),
+        platform: platform
+            .filter(|p| matches!(*p, "android" | "ios" | "windows" | "linux" | "macos"))
+            .map(str::to_owned),
+        last_used_at_ms: None,
     };
     let mut redeemed = false;
     update(|store| {
@@ -242,6 +254,17 @@ pub fn device_for_token(token: &str) -> Option<Device> {
         .devices
         .into_iter()
         .find(|device| device.token_hash == token_hash)
+}
+
+/// Called only after a successful transcription response has been sent and closed.
+/// Updating by ID under the store lock cannot resurrect a concurrently revoked device.
+pub fn record_usage(id: &str, at_ms: u64) -> Result<()> {
+    update(|store| {
+        if let Some(device) = store.devices.iter_mut().find(|device| device.id == id) {
+            device.last_used_at_ms = Some(device.last_used_at_ms.unwrap_or(0).max(at_ms));
+        }
+        Ok(())
+    })
 }
 
 pub fn devices() -> Result<Vec<Device>> {
@@ -437,6 +460,16 @@ mod tests {
     }
 
     #[test]
+    fn legacy_remote_device_records_load_without_type_or_usage() {
+        let device: Device = serde_json::from_str(
+            r#"{"id":"legacy","label":"Old phone","tokenHash":"test","pairedAtMs":1}"#,
+        )
+        .unwrap();
+        assert_eq!(device.platform, None);
+        assert_eq!(device.last_used_at_ms, None);
+    }
+
+    #[test]
     fn a_pairing_code_works_once_and_its_device_can_be_revoked() {
         with_support_dir(|| {
             assert!(configure("http://192.168.1.20:47831", "0.0.0.0").is_err());
@@ -449,23 +482,39 @@ mod tests {
             cancel_code(&discarded).unwrap();
             assert!(!code_pending(&discarded).unwrap());
             assert!(
-                redeem_pairing_code(&discarded, "Android")
-                    .unwrap()
-                    .is_none()
+                redeem_pairing_code(
+                    &discarded,
+                    "Android-emulated-20261201T120000Z",
+                    Some("android")
+                )
+                .unwrap()
+                .is_none()
             );
             let code = issue_pairing_code().unwrap();
             assert_eq!(code.len(), CODE_LENGTH);
 
             let spaced = format!("{}-{}", &code[..6], code[6..].to_lowercase());
-            let pairing = redeem_pairing_code(&spaced, "iPhone").unwrap().unwrap();
-            assert!(redeem_pairing_code(&code, "again").unwrap().is_none());
+            let pairing = redeem_pairing_code(&spaced, "Test phone", Some("ios"))
+                .unwrap()
+                .unwrap();
+            assert!(redeem_pairing_code(&code, "again", None).unwrap().is_none());
 
             let device = device_for_token(&pairing.token).unwrap();
-            assert_eq!(device.label, "iPhone");
+            assert_eq!(device.label, "Test phone");
+            assert_eq!(device.platform.as_deref(), Some("ios"));
+            assert_eq!(device.last_used_at_ms, None);
+            record_usage(&device.id, 200).unwrap();
+            record_usage(&device.id, 100).unwrap();
+            assert_eq!(
+                device_for_token(&pairing.token).unwrap().last_used_at_ms,
+                Some(200)
+            );
             assert!(device_for_token("hexr_wrong").is_none());
 
             assert!(revoke(&device.id).unwrap());
+            record_usage(&device.id, 300).unwrap();
             assert!(device_for_token(&pairing.token).is_none());
+            assert!(devices().unwrap().is_empty());
         });
     }
 }

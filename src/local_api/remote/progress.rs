@@ -102,6 +102,7 @@ impl Failure {
 
 pub(super) fn finish_stream(
     connection: &mut TcpStream,
+    device_id: String,
     stream: &Stream,
     application: String,
     context: &HttpContext,
@@ -112,39 +113,47 @@ pub(super) fn finish_stream(
     };
     let audio_ms = stream.received_ms();
     let backlog_ms = stream.backlog_ms();
+    let journaling = journal::retention().is_some();
     let mut entry = Entry {
         route: "stream",
-        application: application.clone(),
+        application: if journaling {
+            application.clone()
+        } else {
+            String::new()
+        },
         audio_ms,
         ..Entry::default()
     };
     let transcribing = Instant::now();
     let early = super::rewrite::take(stream.id);
     let audio = stream.take_kept_audio().unwrap_or_default();
+    if journaling {
+        entry.audio = audio.clone();
+    }
     // The whole recording reads better than the stream's pause-cut windows
     // and always wins, so the stream's own finish isn't waited for.
-    let (transcript, finished_by) = match whole_clip(&mut progress, audio.clone()) {
+    let (transcript, finished_by) = match whole_clip(&mut progress, audio) {
         Some(whole) => {
             stream.cancel();
             (Ok((whole, Vec::new())), "whole")
         }
         None => (wait_for_stream(&mut progress, stream, context), "stream"),
     };
-    if journal::retention().is_some() {
-        entry.audio = audio;
-    }
     let (raw, segments) = match transcript {
         Ok(transcript) => transcript,
         Err(failure) => {
             tracing::warn!(stream = stream.id, code = failure.code, message = %failure.message, audio_ms, "remote stream failed");
             entry.error = Some(format!("{}: {}", failure.code, failure.message));
-            journal::record(entry);
-            return progress.fail(failure.code, &failure.message);
+            progress.fail(failure.code, &failure.message);
+            let _ = connection.shutdown(std::net::Shutdown::Write);
+            return journal::record(entry);
         }
     };
     entry.transcribe_ms = transcribing.elapsed().as_millis() as u64;
-    entry.raw = raw.clone();
-    entry.segments = segments.clone();
+    if journaling {
+        entry.raw = raw.clone();
+        entry.segments = segments.clone();
+    }
     let rewritten = match early {
         // Its pieces were rewritten from the stream's text.
         Some(early) if !segments.is_empty() => {
@@ -156,6 +165,15 @@ pub(super) fn finish_stream(
         entry.error = Some("device-gone: the device stopped waiting".into());
         return journal::record(entry);
     };
+    let delivered = progress.send(done(
+        &rewritten.text,
+        &raw,
+        audio_ms,
+        entry.transcribe_ms,
+        rewritten.ms,
+    ));
+    let total_ms = progress.elapsed_ms();
+    super::completion::sent(connection, &device_id, delivered);
     tracing::info!(
         stream = stream.id,
         audio_ms,
@@ -165,22 +183,16 @@ pub(super) fn finish_stream(
         rewrite_ms = rewritten.ms,
         early_pieces = rewritten.pieces,
         kept_as_heard = rewritten.kept_as_heard,
-        total_ms = progress.elapsed_ms(),
+        total_ms,
         "remote stream finished"
     );
-    progress.send(done(
-        &rewritten.text,
-        &raw,
-        audio_ms,
-        entry.transcribe_ms,
-        rewritten.ms,
-    ));
     entry.finish(rewritten);
 }
 
 /// A whole WAV, already uploaded and decoded, transcribed with progress.
 pub(super) fn dictate(
     connection: &mut TcpStream,
+    device_id: String,
     clip: AudioClip,
     upload_ms: u64,
     application: String,
@@ -190,9 +202,14 @@ pub(super) fn dictate(
         return;
     };
     let audio_ms = clip.duration_ms;
+    let journaling = journal::retention().is_some();
     let mut entry = Entry {
         route: "upload",
-        application: application.clone(),
+        application: if journaling {
+            application.clone()
+        } else {
+            String::new()
+        },
         audio_ms,
         audio: journal::retention()
             .map(|_| clip.samples().to_vec())
@@ -220,32 +237,37 @@ pub(super) fn dictate(
         Err(failure) => {
             tracing::warn!(route, code = failure.code, message = %failure.message, audio_ms, "remote dictation failed");
             entry.error = Some(format!("{}: {}", failure.code, failure.message));
-            journal::record(entry);
-            return progress.fail(failure.code, &failure.message);
+            progress.fail(failure.code, &failure.message);
+            let _ = connection.shutdown(std::net::Shutdown::Write);
+            return journal::record(entry);
         }
     };
     entry.transcribe_ms = transcribing.elapsed().as_millis() as u64;
-    entry.raw = raw.clone();
+    if journaling {
+        entry.raw = raw.clone();
+    }
     let Some(rewritten) = rewrite(&mut progress, &raw, application) else {
         entry.error = Some("device-gone: the device stopped waiting".into());
         return journal::record(entry);
     };
-    tracing::info!(
-        route,
-        audio_ms,
-        upload_ms,
-        transcribe_ms = entry.transcribe_ms,
-        rewrite_ms = rewritten.ms,
-        total_ms = progress.elapsed_ms(),
-        "remote dictation finished"
-    );
-    progress.send(done(
+    let delivered = progress.send(done(
         &rewritten.text,
         &raw,
         audio_ms,
         entry.transcribe_ms,
         rewritten.ms,
     ));
+    let total_ms = progress.elapsed_ms();
+    super::completion::sent(connection, &device_id, delivered);
+    tracing::info!(
+        route,
+        audio_ms,
+        upload_ms,
+        transcribe_ms = entry.transcribe_ms,
+        rewrite_ms = rewritten.ms,
+        total_ms,
+        "remote dictation finished"
+    );
     entry.finish(rewritten);
 }
 
@@ -434,7 +456,7 @@ fn wait_for_service(
     clip: AudioClip,
     context: &HttpContext,
 ) -> Result<String, Failure> {
-    let settings = crate::app_settings::AppSettings::load()
+    let settings = crate::app_settings::AppSettings::read()
         .map_err(|_| Failure::new("settings-unavailable", "Hex could not read its settings"))?;
     let selection = settings.transcription;
     if !super::super::model_ready(&selection) {
@@ -525,6 +547,7 @@ fn rewrite(progress: &mut Progress, raw: &str, application: String) -> Option<Re
     let ms = started.elapsed().as_millis() as u64;
     let rewrites = processed
         .iter()
+        .filter(|_| journal::retention().is_some())
         .map(|processed| Rewrite::new("whole", raw, processed, ms))
         .collect();
     Some(Rewritten {
@@ -550,7 +573,7 @@ fn rewrite_rest(
     if !progress.send(json!({ "stage": "rewriting" })) {
         return None;
     }
-    let wait = crate::app_settings::AppSettings::load()
+    let wait = crate::app_settings::AppSettings::read()
         .map(|settings| {
             settings
                 .dictation_processing

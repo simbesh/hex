@@ -1,7 +1,7 @@
 //! Paired devices share the same private store and protocol as `hex remote`.
 use super::controls::{self, ButtonKind, METRICS, ModalWidth, Paint, button};
 use super::{Modal, Ui};
-use crate::desktop::i18n::tr;
+use crate::desktop::i18n::{tr, tr_fill};
 use crate::remote::pairing;
 use rune::{El, Pixels, TextEdit, col, row, text};
 use rune_kit::TextInput;
@@ -11,12 +11,59 @@ pub(super) struct State {
     address: TextEdit,
     listen: TextEdit,
     invitation: Option<Invitation>,
-    devices: Vec<(String, String, u64)>,
+    devices: Vec<DeviceRow>,
     remove: Option<String>,
     error: Option<&'static str>,
     restart: bool,
     next_poll: f64,
 }
+
+#[derive(PartialEq)]
+struct DeviceRow {
+    id: String,
+    name: String,
+    platform: Option<String>,
+    paired_at: u64,
+    last_used_at: Option<u64>,
+}
+impl From<pairing::Device> for DeviceRow {
+    fn from(device: pairing::Device) -> Self {
+        Self {
+            id: device.id,
+            name: device.label,
+            platform: device.platform,
+            paired_at: device.paired_at_ms,
+            last_used_at: device.last_used_at_ms,
+        }
+    }
+}
+fn platform_name(platform: Option<&str>) -> String {
+    match platform {
+        Some("android") => "Android".into(),
+        Some("ios") => "iOS".into(),
+        Some("windows") => "Windows".into(),
+        Some("linux") => "Linux".into(),
+        Some("macos") => "macOS".into(),
+        _ => tr("Unknown device type").into(),
+    }
+}
+fn timestamp(ui: &Ui, at: u64) -> String {
+    if ui.is_fixture() {
+        if at == 1_710_000_000_000 {
+            "2024-03-09 12:00"
+        } else {
+            "2024-03-10 14:30"
+        }
+        .into()
+    } else {
+        crate::meeting::query::iso_local(at)
+            .chars()
+            .take(16)
+            .collect::<String>()
+            .replace('T', " ")
+    }
+}
+
 const QR_SIZE: f32 = 200.0;
 
 struct Invitation {
@@ -40,10 +87,7 @@ pub(super) fn open(ui: &mut Ui) {
             (Ok(address), Ok(listen), Ok(devices)) => {
                 ui.remote_devices.address.text = address;
                 ui.remote_devices.listen.text = listen.to_string();
-                ui.remote_devices.devices = devices
-                    .into_iter()
-                    .map(|d| (d.id, d.label, d.paired_at_ms))
-                    .collect();
+                ui.remote_devices.devices = devices.into_iter().map(DeviceRow::from).collect();
             }
             _ => ui.remote_devices.error = Some("Could not read paired devices"),
         }
@@ -127,7 +171,7 @@ fn remove(ui: &mut Ui, id: &str) {
     };
     match result {
         Ok(()) => {
-            ui.remote_devices.devices.retain(|(key, _, _)| key != id);
+            ui.remote_devices.devices.retain(|device| device.id != id);
             ui.remote_devices.remove = None;
         }
         Err(_) => ui.remote_devices.error = Some("Could not remove device"),
@@ -147,10 +191,7 @@ pub(super) fn poll(ui: &mut Ui, clock: f64) -> bool {
     ui.remote_devices.next_poll = clock + 1.0;
     let mut changed = false;
     if let Ok(devices) = pairing::devices() {
-        let devices: Vec<_> = devices
-            .into_iter()
-            .map(|d| (d.id, d.label, d.paired_at_ms))
-            .collect();
+        let devices: Vec<_> = devices.into_iter().map(DeviceRow::from).collect();
         changed |= devices != ui.remote_devices.devices;
         ui.remote_devices.devices = devices;
     }
@@ -245,7 +286,9 @@ pub(super) fn modal(ui: &Ui, p: Paint) -> [El; 2] {
             p.muted(),
         ));
     }
-    for (id, name, paired_at) in &s.devices {
+    for device in &s.devices {
+        let id = &device.id;
+        let name = &device.name;
         let selected = s.remove.as_ref() == Some(id);
         let target = id.clone();
         let mut device = row().key(format!("device-{id}")).gap(8.0).center_y().child(
@@ -255,16 +298,26 @@ pub(super) fn modal(ui: &Ui, p: Paint) -> [El; 2] {
                 .grow(1.0)
                 .child(label(p, "device-name", name))
                 .child(
-                    text(if ui.is_fixture() {
-                        "2024-03-09 12:00".to_owned()
-                    } else {
-                        crate::meeting::query::iso_local(*paired_at)
-                            .chars()
-                            .take(16)
-                            .collect::<String>()
-                            .replace('T', " ")
-                    })
-                    .key("device-paired-at")
+                    text(platform_name(device.platform.as_deref()))
+                        .key("device-platform")
+                        .font(p.meta())
+                        .color(p.muted()),
+                )
+                .child(
+                    text(tr_fill("Paired: {}", &timestamp(ui, device.paired_at)))
+                        .key("device-paired-at")
+                        .font(p.meta())
+                        .color(p.muted()),
+                )
+                .child(
+                    text(tr_fill(
+                        "Last used: {}",
+                        &device
+                            .last_used_at
+                            .map(|at| timestamp(ui, at))
+                            .unwrap_or_else(|| tr("Not recorded").into()),
+                    ))
+                    .key("device-last-used")
                     .font(p.meta())
                     .color(p.muted()),
                 ),
@@ -344,11 +397,13 @@ pub(super) fn fixture(ui: &mut Ui, paired: bool) {
     ui.remote_devices.address.text = "http://192.168.1.20:47831".into();
     ui.remote_devices.listen.text = "192.168.1.20".into();
     if paired {
-        ui.remote_devices.devices.push((
-            "fixture-phone".into(),
-            "Android phone".into(),
-            1_710_000_000_000,
-        ));
+        ui.remote_devices.devices.push(DeviceRow {
+            id: "fixture-phone".into(),
+            name: "Android-emulated-20240309T120000Z".into(),
+            platform: Some("android".into()),
+            paired_at: 1_710_000_000_000,
+            last_used_at: Some(1_710_095_400_000),
+        });
     }
     generate(ui);
 }

@@ -24,7 +24,11 @@ fn remote_devices_are_accessible_from_labs_and_gated() {
 fn remote_devices_removal_requires_confirmation_and_can_be_cancelled() {
     let mut rt = runtime("remote-devices-paired", true, (980.0, 1000.0));
     tap(&mut rt, "remove-fixture-phone");
-    assert!(texts(&rt).iter().any(|t| t == "Android phone"));
+    assert!(
+        texts(&rt)
+            .iter()
+            .any(|t| t == "Android-emulated-20240309T120000Z")
+    );
     tap(&mut rt, "cancel-remove");
     assert!(rt.find("remove-fixture-phone").is_some());
     tap(&mut rt, "remove-fixture-phone");
@@ -55,5 +59,19 @@ fn remote_devices_goldens() {
         for dark in [true, false] {
             check_golden(scene, dark, (980.0, 1000.0));
         }
+    }
+}
+
+#[test]
+fn remote_devices_show_platform_and_last_use_separately_from_name() {
+    let rt = runtime("remote-devices-paired", true, (980.0, 1000.0));
+    let labels = texts(&rt);
+    for expected in [
+        "Android-emulated-20240309T120000Z",
+        "Android",
+        "Paired: 2024-03-09 12:00",
+        "Last used: 2024-03-10 14:30",
+    ] {
+        assert!(labels.iter().any(|text| text == expected), "{expected}");
     }
 }

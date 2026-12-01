@@ -13,6 +13,17 @@ computer** confirms the connection. The token is encrypted with Android
 Keystore and excluded from backups. **Forget computer** removes it locally;
 `hex remote revoke <device-id>` invalidates it on the server.
 
+The pairing form defaults to the Android device's configured name, falling
+back to manufacturer/model, and lets you edit it before pairing. Emulator
+pairings default to `Android-emulated-<UTC timestamp>`. The request includes
+an optional `platform` field (`android`, `ios`, `windows`, `linux`, `macos`)
+separately from its friendly `label`; older clients remain compatible.
+The desktop shows name, device type, paired time and last-used time. Old
+pairings without metadata show an unknown type and “Not recorded”. Last used
+means a successfully delivered transcription, not opening settings or a failed
+request. The server sends the full response and EOF before persisting that
+timestamp, so a file lock or slow disk cannot hold up the client's result.
+
 The existing `carlassmann/hex` server works with its normal QR format and HTTPS
 address. This Android client uses `POST /pair` and
 `POST /remote/dictations?progress=1`, with a per-device bearer token. The server

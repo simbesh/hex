@@ -41,7 +41,7 @@ internal class RemoteClient(private val endpoint: RemoteEndpoint) {
     fun cancel() { cancelled = true; call?.cancel() }
 
     fun pair(code: String, label: String): PairingResult {
-        val body = JSONObject().put("code", code.trim()).put("label", label.take(64)).toString()
+        val body = JSONObject().put("code", code.trim()).put("label", label.take(64)).put("platform", "android").toString()
         val request = Request.Builder().url(endpoint.url.resolve("pair")!!)
             .post(body.toRequestBody("application/json".toMediaType())).build()
         val json = request(request, pairing = true)
