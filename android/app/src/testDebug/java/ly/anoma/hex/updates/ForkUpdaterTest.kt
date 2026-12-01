@@ -4,10 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.security.MessageDigest
 
 class ForkUpdaterTest {
     private fun asset(code: Int = 11, base: String = "0.2.3"): JSONObject {
@@ -49,32 +45,10 @@ class ForkUpdaterTest {
         for (url in listOf("http://github.com/file", "https://github.com.evil.test/file", "https://user:pass@github.com/file",
             "https://github.com:8443/file", "https://127.0.0.1/file", "file:///tmp/update.apk")) assertFalse(ForkTransfer.allowed(url))
     }
-    private val bytes = "signed apk fixture bytes".toByteArray()
-    private val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-    private fun copy(data: ByteArray = bytes, size: Long = bytes.size.toLong(), digest: String = hash,
-                     cancelled: () -> Boolean = { false }): ByteArray {
-        val out = ByteArrayOutputStream()
-        ForkTransfer.copyVerified(ByteArrayInputStream(data), out, size, digest, cancelled)
-        return out.toByteArray()
-    }
-    @Test fun `complete downloads verify and preserve all bytes`() { assertArrayEquals(bytes, copy()) }
-    @Test fun `truncation oversize tampering and cancellation are rejected`() {
-        for (attempt in listOf<() -> Unit>(
-            { copy(bytes.copyOf(bytes.size - 1)) }, { copy(bytes + 1) },
-            { copy(digest = "b".repeat(64)) }, { copy(cancelled = { true }) }
-        )) assertThrows(IOException::class.java) { attempt() }
-    }
-    private fun identity(packageName: String = "ly.anoma.hex.remote", code: Long = 11,
-                         version: String = "0.2.3+simbesh.11", signers: Set<String> = setOf("original"), minSdk: Int = 31) {
-        ForkInstaller.checkIdentity("ly.anoma.hex.remote", 10, setOf("original"), packageName, code, version, signers,
-            minSdk, 36, latest(release())!!)
-    }
-    @Test fun `only newer matching package version and signer can be installed`() {
-        identity()
-        for (attempt in listOf<() -> Unit>(
-            { identity(packageName = "ly.anoma.hex") }, { identity(code = 10) }, { identity(code = 12) },
-            { identity(version = "wrong") }, { identity(signers = setOf("other")) },
-            { identity(signers = emptySet()) }, { identity(minSdk = 37) }
-        )) assertThrows(IOException::class.java) { attempt() }
+    @Test fun `cached releases retain validation and disappear after upgrading`() {
+        val selected = latest(release(13))!!
+        assertEquals(selected, ForkRelease.latest(selected.json(), 12))
+        assertNull(ForkRelease.latest(selected.json(), 13))
+        assertNull(ForkRelease.latest(selected.json().replace("simbesh/hex", "other/hex"), 12))
     }
 }

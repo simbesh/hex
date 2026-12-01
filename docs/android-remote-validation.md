@@ -93,3 +93,17 @@ used unchanged; this fork installs or starts no VPN.
   number. A second install opened a fresh confirmation and updated the emulator
   to the published build 11 while preserving its pairing preferences. All 476
   JVM tests passed again after the fix.
+
+## Browser updates and keyboard notice (build 13)
+
+- Debug ARM64 assembly and all 474 JVM tests pass. Release parsing tests cover
+  persisted selections, rejection of non-fork URLs, and hiding an installed build.
+- An emulator build with test versionCode 11 detected the published fork build 12.
+  Download update opened Chrome with the exact build 12 GitHub APK URL.
+- Visually checked the keyboard's update notice in Android Settings search.
+  Tapping the notice opened Hex Remote's main activity. Password fields clear
+  the notice and skip checks, using the upstream Preview implementation.
+- Removed REQUEST_INSTALL_PACKAGES, the update FileProvider and private APK
+  download/install code. Browser/Android now own download and installation.
+- Release workflow passes actionlint. Prior installer testing above documents
+  builds 11–12; build 13 deliberately replaces that flow.

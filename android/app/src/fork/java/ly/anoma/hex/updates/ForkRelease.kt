@@ -2,9 +2,18 @@ package ly.anoma.hex.updates
 
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** GitHub prereleases are intentional: the fork publishes development APKs. */
 internal data class ForkRelease(val version: String, val code: Long, val url: String, val size: Long, val sha256: String) {
+    /** Persist the validated selection in the same format we validate from GitHub. */
+    fun json(): String = JSONArray().put(JSONObject()
+        .put("tag_name", "android-v$version").put("draft", false)
+        .put("assets", JSONArray().put(JSONObject()
+            .put("name", "hex-remote-$version-arm64.apk").put("state", "uploaded")
+            .put("size", size).put("digest", "sha256:$sha256")
+            .put("browser_download_url", url)))).toString()
+
     companion object {
         const val API = "https://api.github.com/repos/simbesh/hex/releases?per_page=100"
         const val PAGE = "https://github.com/simbesh/hex/releases"

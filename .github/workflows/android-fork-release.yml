@@ -138,7 +138,7 @@ jobs:
           Install the APK below to update Hex Remote while preserving its settings and pairing.
           Application ID: ly.anoma.hex.remote. Signed with the existing fork development key.
 
-          This is an automated development APK, not a Play Store release. The in-app updater checks this fork; downloads and installation require your confirmation.
+          This is an automated development APK, not a Play Store release. Update notices appear in the app and keyboard. Download update opens this fork’s APK in your browser; open the download and confirm installation in Android.
           Source commit: $GITHUB_SHA
           Build and tests: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
           EOF_NOTES
