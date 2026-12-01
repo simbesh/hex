@@ -1,0 +1,11 @@
+{
+  "upstream": "https://github.com/anomalyco/hex",
+  "upstreamBase": "a1433d650c2b3c0d8060147b8bed165de048153e",
+  "carl": "https://github.com/carlassmann/hex",
+  "carlBaseline": "9a633a3533cb52a9bdb0ecf0b6cdcd9e3b12c0b3",
+  "carlServerCommit": "87c53a3b9b2cb887072a2b248a6ff8da0342ddd3",
+  "importedAs": "46037523585030da27cc91fd60448a890ec055f5",
+  "inspectedOn": "2026-12-01",
+  "protocol": "POST /pair; POST /remote/dictations?progress=1; NDJSON stage=done/failed",
+  "notes": "Only the server commit was cherry-picked. Android follows the iOS client design without importing its signing or bundle identifiers. Remote devices Labs gating was adapted from Carl's design."
+}

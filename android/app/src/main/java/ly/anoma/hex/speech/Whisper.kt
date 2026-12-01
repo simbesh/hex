@@ -14,7 +14,8 @@ import java.util.concurrent.TimeUnit
 
 /** A dictation's text (null when it failed), the note that goes with it, if any, and the language Labs › Automatic listens
  * for the language chose for it among several ([spoken]; null when it chose none). */
-internal class Heard(val text: String?, val note: String? = null, val spoken: DictationLanguage? = null)
+internal class Heard(val text: String?, val note: String? = null, val spoken: DictationLanguage? = null,
+                     val processed: Boolean = false, val raw: String? = null)
 
 internal interface Recognizer {
     /** Loads the model [options] dictate with ahead of a dictation, while it records (on the transcription thread).

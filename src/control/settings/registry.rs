@@ -84,6 +84,11 @@ const MODEL_CHANGE: &str = "change the transcription model with `hex model use`"
 
 pub(super) const KEYS: &[Key] = &[
     key(
+        "labs.remote_devices",
+        Kind::Bool,
+        "Labs: transcribe for paired devices; restart Hex after changing the listener",
+    ),
+    key(
         "keyboard_model_switching.enabled",
         Kind::Bool,
         "Labs: switch the model when the keyboard input source changes (macOS, Windows, X11)",

@@ -1,0 +1,33 @@
+<resources>
+    <string name="remote_using">Paired with %1$s</string>
+    <string name="remote_privacy">Local dictation stays on this phone. If you turn on remote transcription and pair a computer, Hex sends recordings to that computer and receives its transcript. The phone keeps neither recordings nor transcripts. Its device token is encrypted using Android Keystore.</string>
+    <string name="remote_title">Transcribe with a computer</string>
+    <string name="remote_intro">Use a computer’s speech model and cleanup. Your phone records, sends the audio to the paired computer, and inserts its text.</string>
+    <string name="remote_enable">Remote transcription</string>
+    <string name="remote_enable_detail">Send dictations to your paired computer. This experimental feature is off by default.</string>
+    <string name="remote_server_controls">The computer chooses the model, language, vocabulary and cleanup. Phone dictation settings apply only to local transcription.</string>
+    <string name="remote_pair_instructions">On your computer, run “hex remote pair”. Scan its QR code or enter the server address and one-time code below.</string>
+    <string name="remote_scan">Scan pairing QR code</string>
+    <string name="remote_scan_prompt">Scan the QR code shown by hex remote pair</string>
+    <string name="remote_invalid_qr">This is not a Hex pairing code.</string>
+    <string name="remote_address">Server address</string>
+    <string name="remote_code">Pairing code</string>
+    <string name="remote_pair">Pair computer</string>
+    <string name="remote_pairing">Pairing…</string>
+    <string name="remote_forget">Forget computer</string>
+    <string name="remote_enable_first">Turn on Remote transcription to pair.</string>
+    <string name="remote_fallback">Fall back to this device</string>
+    <string name="remote_fallback_detail">If the computer cannot transcribe, use the phone’s local model. Turn this off to show an error instead.</string>
+    <string name="remote_http">Allow HTTP on a private network</string>
+    <string name="remote_http_detail">For a trusted LAN or a VPN you already use. HTTP does not encrypt audio or the device token; encryption must come from your network. Public addresses require HTTPS.</string>
+    <string name="remote_network">Use your existing network connection. Hex does not install, start or require a VPN. Recordings are sent after you finish; the current 1-minute recording limit still applies.</string>
+    <string name="remote_error_address">Enter an HTTPS server address, or explicitly allow HTTP for a private LAN or VPN address. Do not include a path, password or query.</string>
+    <string name="remote_error_code">That pairing code is wrong or expired. Generate another code on the computer.</string>
+    <string name="remote_error_revoked">This device is no longer paired. Pair it again on the computer.</string>
+    <string name="remote_error_timeout">The computer took too long to answer. Try again.</string>
+    <string name="remote_error_busy">The computer is busy. Try again shortly.</string>
+    <string name="remote_error_model">The computer’s speech model is not ready.</string>
+    <string name="remote_error_response">The computer could not return a transcript.</string>
+    <string name="remote_error_storage">The device token could not be saved or read securely. Pair again.</string>
+    <string name="remote_error_connection">Cannot reach the computer. Check its address, remote service and your network connection.</string>
+</resources>

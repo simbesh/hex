@@ -746,3 +746,8 @@ pub fn microphone_linger() -> Option<std::time::Duration> {
         seconds => Some(std::time::Duration::from_secs(seconds)),
     }
 }
+
+/// Whether this Hex may pair and serve other devices.
+pub fn remote_devices() -> bool {
+    feature_on(Feature::RemoteDevices)
+}

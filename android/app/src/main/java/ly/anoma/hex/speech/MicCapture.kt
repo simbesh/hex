@@ -119,13 +119,14 @@ internal val lastDictation = MutableStateFlow<DictationTimes?>(null)
 internal class MicCapture(
     /** Reads Labs › Dictation sounds at each start. */
     private val context: Context,
-    private val recognizer: Recognizer,
+    recognizer: Recognizer,
     private val place: DictationPlace,
     private val update: (SpeechPhase, String?) -> Unit,
     private val meter: (Float) -> Unit,
     /** The text, what was heard, the options it was written with and the field number [start] was given. */
     private val insert: (String, String, SpeechOptions, Int) -> Unit,
 ) {
+    private val recognizer = ly.anoma.hex.remote.RemoteSpeech(recognizer)
     private class Ticket(val options: SpeechOptions, val field: Int) {
         val job = jobs.incrementAndGet()
         @Volatile var finish = false
@@ -203,7 +204,7 @@ internal class MicCapture(
         val ticket = active ?: return
         if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime()
         ticket.finish = true
-        publish(SpeechPhase.Transcribing)
+        publish(SpeechPhase.Transcribing, ticket.options.remote?.let { "Transcribing on ${it.name}…" })
     }
 
     /** The ✕: discards the dictation recording now, else the ones still transcribing. Earlier
@@ -313,7 +314,7 @@ internal class MicCapture(
         if (active === ticket) active = null
         if (ticket.cancelled) { publish(current()); return@post }
         queue.addLast(ticket)
-        publish(current())
+        publish(current(), ticket.options.remote?.let { "Transcribing on ${it.name}…" })
         transcriber.execute {
             // Set before the check: cancel() either sees it and stops the decode, or this sees the ticket cancelled.
             decoding = ticket
@@ -324,11 +325,14 @@ internal class MicCapture(
                 if (ticket.cancelled) return@execute
                 // Labs › Automatic listens for the language: formatted and inserted in the language it was written in.
                 val options = heard.spoken?.let(ticket.options::writtenIn) ?: ticket.options
-                when (val text = heard.text?.let { SpokenText.format(it, options) }) {
+                when (val text = heard.text?.let { if (heard.processed) it else SpokenText.format(it, options) }) {
                     null -> complete(ticket, "Couldn’t transcribe. Try again.", failed = true)
                     "" -> complete(ticket, "No speech heard")
-                    else -> complete(ticket, dictationNote(note, heard.note), text, heard.text, options)
+                    else -> complete(ticket, dictationNote(note, heard.note), text, heard.raw ?: heard.text,
+                        if (heard.processed) options.copy(learnFixes = false) else options)
                 }
+            } catch (error: ly.anoma.hex.remote.RemoteFailure) {
+                complete(ticket, context.getString(ly.anoma.hex.remote.messageFor(error.problem)), failed = true)
             } catch (_: UnsatisfiedLinkError) {
                 complete(ticket, "Speech model unavailable", failed = true)
             } catch (_: Exception) {

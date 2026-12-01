@@ -14,6 +14,7 @@ mod human;
 mod launch;
 mod prepare;
 mod progress;
+mod remote;
 mod transcribe;
 
 use clap::{Args, Subcommand};
@@ -32,6 +33,25 @@ pub struct Output {
     /// Print the versioned JSON reply (see docs/cli.md).
     #[arg(long)]
     pub json: bool,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum RemoteCli {
+    /// Print a one-time code a device can pair with for five minutes.
+    Pair {
+        /// Address devices use to reach this server (HTTPS proxy or explicit HTTP on a private network).
+        #[arg(long)]
+        address: String,
+        /// Bind the remote listener to this local IP; defaults to loopback. Restart Hex after changing it.
+        #[arg(long)]
+        listen: Option<std::net::IpAddr>,
+    },
+    /// List the paired devices.
+    Devices,
+    /// Unpair a device.
+    Revoke { id: String },
+    /// Stop serving paired devices (after Hex restarts).
+    Disable,
 }
 
 /// The control commands at the top of `hex`.
@@ -67,6 +87,11 @@ pub enum ControlCli {
         force: bool,
         #[command(flatten)]
         output: Output,
+    },
+    /// Let your other devices (an iPhone, another Hex) transcribe on this machine.
+    Remote {
+        #[command(subcommand)]
+        command: RemoteCli,
     },
     /// Start, stop, toggle, or cancel a dictation, as the shortcut would.
     ///
@@ -414,7 +439,6 @@ pub enum Toggle {
     Off,
 }
 
-/// Exits with `code` once stdout is flushed.
 pub fn finish(code: u8) -> ! {
     let _ = std::io::stdout().flush();
     std::process::exit(code.into())
@@ -424,6 +448,7 @@ pub fn finish(code: u8) -> ! {
 /// only `completions` asks for it, so no other command pays for it.
 pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8 {
     match command {
+        ControlCli::Remote { command } => remote::run(command),
         ControlCli::Status { output } => send(ControlCommand::Status, output),
         ControlCli::Start { output } => launch::start(output),
         ControlCli::Quit { force, output } => send(ControlCommand::Quit { force }, output),

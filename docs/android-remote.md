@@ -1,0 +1,107 @@
+# Android remote transcription (unofficial fork)
+
+This fork follows `anomalyco/hex` and imports Carl Assmann's paired-device
+server protocol. Android's pairing and fallback flow follows his iOS client;
+it uses Android's existing settings, recording and keyboard insertion code.
+
+## Connect a phone
+
+On Android, open **Labs → Transcribe with a computer**, or use the same action
+during setup. Turn on **Remote transcription**, then scan the server's pairing
+QR or enter its address and one-time code. A scan fills the form; **Pair
+computer** confirms the connection. The token is encrypted with Android
+Keystore and excluded from backups. **Forget computer** removes it locally;
+`hex remote revoke <device-id>` invalidates it on the server.
+
+The existing `carlassmann/hex` server works with its normal QR format and HTTPS
+address. This Android client uses `POST /pair` and
+`POST /remote/dictations?progress=1`, with a per-device bearer token. The server
+applies its model, language, vocabulary and Modes. Android inserts the final
+text without applying a second round of formatting. A server Mode can target
+the application name **Android**.
+
+**Fall back to this device** controls whether a failed remote request runs
+local inference. It is on initially; turn it off for a strict remote client.
+The local model is not loaded when remote transcription succeeds. Pairing
+during setup skips the optional 190 MB model download; the APK still bundles
+the small fallback model. Recording and text stay in memory on the phone.
+
+## Run this fork's desktop server
+
+Enable **Labs → Remote devices**, or use:
+
+```sh
+hex settings set labs.remote_devices true
+# Example only: replace both addresses with your server's actual private IP.
+hex remote pair --listen 192.168.1.20 --address http://192.168.1.20:47831
+hex restart
+```
+
+`--listen` accepts a specific loopback, LAN or private VPN interface, never a
+wildcard or public IP. It is saved in the private pairing store. The default
+is loopback. `HEX_REMOTE_PORT` overrides port 47831. Restart after enabling the
+service or changing its listener. A headless machine can run `hex service`.
+The server must already have a speech model installed and selected.
+
+For HTTPS through a reverse proxy you manage, leave the listener on loopback
+and provide the proxy's address to `--address`. Standard TLS certificate
+validation applies. Nothing installs, starts or requires Tailscale or another
+VPN: Hex uses the network you already have.
+
+Plain HTTP needs **Allow HTTP on a private network** on Android. It carries
+audio and the token without application-level encryption; use a trusted LAN
+or your existing encrypted VPN. The client checks literal IPs and every DNS
+answer against its private-address policy, uses no HTTP proxy, and refuses
+redirects. Public addresses require HTTPS. No self-signed-certificate bypass
+is provided.
+
+## Build Android
+
+Use JDK 21 and an Android SDK with platform 36, NDK 27.2.12479018 and CMake
+3.22.1. Set `JAVA_HOME` and `ANDROID_HOME` for your machine.
+
+```sh
+cd android
+./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+# x86_64 Android emulator:
+./gradlew --no-daemon -PhexAbi=x86_64 :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The default ABI is ARM64 for phones. These development APKs use application
+ID `ly.anoma.hex.remote` and the name **Hex Remote**, so they coexist with
+official Hex and Hex Preview. They are signed with the builder's debug key,
+have no automatic updater and are not Play Store releases. Preserve that key
+to update the same installation. Production signing is a separate step.
+
+## Current scope
+
+- Completed recordings, with progress heartbeats while the server works.
+- The existing Android one-minute recording limit remains.
+- No live partial text or vocabulary sync in this first Android version.
+- Five-second connection timeout, fifteen-second inactivity timeout and a
+  two-minute overall request deadline. Cancellation discards the result and
+  does not trigger local fallback. Completed uploads are never retried
+  automatically.
+- Remote output obeys the computer's settings. Phone formatting and language
+  settings apply to local mode and fallback only.
+
+## Keep the fork current
+
+`docs/remote-upstream.json` records the upstream base, Carl's inspected head
+and the imported server commit. The cherry-pick preserves his authorship and
+source SHA. We own subsequent Android, networking and compatibility changes.
+
+```sh
+scripts/check-remote-upstream.py --fetch
+```
+
+The report fetches upstream and Carl independently, shows upstream commits
+not yet integrated, and compares changes to Carl's remote-protocol files by
+patch equivalence. It does not merge, cherry-pick or overwrite anything.
+Carl rebases `carl/dev`, so a changed SHA alone is not a new fix. Inspect the
+patch before importing it. Integrate upstream on a branch, resolve conflicts,
+then run the Android suite and the desktop checks for `remote`, `labs` and
+settings. Repeat a phone-to-desktop transcription before publishing an APK.
+If upstream ships a different protocol, migrate deliberately rather than
+silently changing existing pairings.
