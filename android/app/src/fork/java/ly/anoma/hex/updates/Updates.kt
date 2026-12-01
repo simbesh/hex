@@ -1,16 +1,32 @@
 package ly.anoma.hex.updates
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
-import ly.anoma.hex.Action
+import kotlinx.coroutines.flow.asStateFlow
 import ly.anoma.hex.Card
 import ly.anoma.hex.Entry
 import ly.anoma.hex.Label
+import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
@@ -18,144 +34,144 @@ import ly.anoma.hex.keyboard.StripNotice
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Only the fork APK uses this updater. Play and upstream Preview keep their own implementations. */
+/** Fork releases use the upstream Preview browser hand-off and keyboard notice. */
 internal object Updates {
-    private enum class Phase { Idle, Checking, Current, Available, Downloading, Ready, Verifying, Failed }
-    private data class View(val phase: Phase = Phase.Idle, val release: ForkRelease? = null,
-                            val percent: Int = 0, val installPermission: Boolean = false)
-    private val state = MutableStateFlow(View())
+    enum class Problem { Connection, Server }
+    sealed interface State {
+        data object Idle : State
+        data object Checking : State
+        data object Current : State
+        data class CheckFailed(val problem: Problem) : State
+        data class Available(val release: ForkRelease) : State
+    }
+    private val flow = MutableStateFlow<State>(State.Idle)
+    val state = flow.asStateFlow()
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "Hex fork updates") }
     private val main = Handler(Looper.getMainLooper())
-    private var transfer: ForkTransfer? = null
-    private var busy = false
-    private var pendingInstall = false
-    private const val INTERVAL = 6 * 60 * 60 * 1000L
+    private const val HOUR = 3_600_000L
+    private const val DAY = 24 * HOUR
+    private var loaded = false
+    private var checking = false
+    private var checkedThisRun = false
+    /** The keyboard's field now: where a check's answer goes, unless it is a password field. */
+    private var keyboard: ((StripNotice?) -> Unit)? = null
+
     private fun prefs(c: Context) = c.getSharedPreferences("fork-updates", Context.MODE_PRIVATE)
+    private fun automatic(c: Context) = prefs(c).getBoolean("automatic", true)
     private fun installed(c: Context) = c.packageManager.getPackageInfo(c.packageName, 0)
-    private fun folder(c: Context) = File(c.cacheDir, "fork-updates")
-    private fun apk(c: Context, release: ForkRelease) = File(folder(c), "update-${release.code}.apk")
+
+    @Synchronized private fun load(c: Context) {
+        if (loaded) return
+        loaded = true
+        val saved = prefs(c).getString("release", null)?.let { runCatching { ForkRelease.latest(it, installed(c).longVersionCode) }.getOrNull() }
+        if (saved != null && saved.code > installed(c).longVersionCode) flow.value = State.Available(saved)
+        else prefs(c).edit().remove("release").apply()
+        // Builds before the browser hand-off downloaded updates into the cache themselves.
+        worker.execute { File(c.cacheDir, "fork-updates").deleteRecursively() }
+    }
 
     fun appOpened(context: Context) {
         val c = context.applicationContext
-        if (pendingInstall && !busy && c.packageManager.canRequestPackageInstalls()) {
-            pendingInstall = false
-            install(c)
-            return
-        }
-        if (!busy && state.value.phase != Phase.Ready && prefs(c).getBoolean("automatic", true) &&
-            System.currentTimeMillis() - prefs(c).getLong("checked", 0) >= INTERVAL) check(c)
+        load(c)
+        if (automatic(c) && (!checkedThisRun || System.currentTimeMillis() - prefs(c).getLong("checked", 0) > HOUR)) check(c, false)
     }
 
-    // No update I/O on keyboard show or dictation paths.
-    @Suppress("UNUSED_PARAMETER")
-    fun keyboardShown(context: Context, secure: Boolean, show: (StripNotice?) -> Unit) = Unit
+    fun keyboardShown(context: Context, secure: Boolean, show: (StripNotice?) -> Unit) {
+        if (secure) { keyboard = null; show(null); return }
+        val c = context.applicationContext
+        load(c)
+        keyboard = show
+        show(notice(c))
+        if (automatic(c) && System.currentTimeMillis() - prefs(c).getLong("checked", 0) >= DAY) check(c, false)
+    }
 
-    private fun check(c: Context) {
-        if (busy) return
-        busy = true; pendingInstall = false
-        state.value = View(Phase.Checking)
-        val request = ForkTransfer(); transfer = request
+    private fun notice(c: Context): StripNotice? {
+        val r = (flow.value as? State.Available)?.release ?: return null
+        if (prefs(c).getLong("stripDismissed", 0) >= r.code) return null
+        val gone = { prefs(c).edit().putLong("stripDismissed", r.code).apply() }
+        return StripNotice(c.getString(R.string.updates_strip), c.getString(R.string.updates_strip_dismiss), tap = {
+            gone()
+            c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        }, dismiss = gone)
+    }
+
+    fun checkNow(context: Context) = check(context.applicationContext, true)
+
+    private fun check(c: Context, manual: Boolean) {
+        synchronized(this) {
+            if (checking) return
+            checking = true
+        }
+        if (manual) flow.value = State.Checking
         worker.execute {
-            val result = runCatching { request.latest(installed(c).longVersionCode) }
+            val outcome = runCatching { ForkTransfer().latest(installed(c).longVersionCode) }
             prefs(c).edit().putLong("checked", System.currentTimeMillis()).apply()
             main.post {
-                busy = false; transfer = null
-                state.value = if (result.isFailure) View(Phase.Failed)
-                    else result.getOrNull()?.let { View(Phase.Available, it) } ?: View(Phase.Current)
+                checking = false; checkedThisRun = true
+                val r = outcome.getOrNull()
+                when {
+                    r != null && r.code > installed(c).longVersionCode -> {
+                        prefs(c).edit().putString("release", r.json()).apply()
+                        flow.value = State.Available(r)
+                    }
+                    outcome.isSuccess -> { prefs(c).edit().remove("release").apply(); flow.value = State.Current }
+                    manual || flow.value == State.Checking ->
+                        flow.value = State.CheckFailed(Problem.Connection)
+                }
+                keyboard?.invoke(notice(c))
             }
         }
     }
 
-    private fun download(c: Context, release: ForkRelease) {
-        if (busy) return
-        busy = true
-        state.value = View(Phase.Downloading, release)
-        val request = ForkTransfer(); transfer = request
-        worker.execute {
-            val result = runCatching {
-                val file = request.download(release, folder(c)) { percent ->
-                    state.value = View(Phase.Downloading, release, percent)
-                }
-                ForkInstaller.validate(c, release, file)
-            }
-            if (result.isFailure || request.isCancelled) apk(c, release).delete()
-            main.post {
-                busy = false; transfer = null
-                // A cancellation returns to Available; late progress cannot re-enable install.
-                state.value = View(when { request.isCancelled -> Phase.Available; result.isSuccess -> Phase.Ready; else -> Phase.Failed }, release)
-            }
-        }
-    }
-
-    private fun install(c: Context) {
-        val release = state.value.release ?: return
-        if (busy) return
-        busy = true
-        state.value = View(Phase.Verifying, release)
-        worker.execute {
-            val result = runCatching { ForkInstaller.validate(c, release, apk(c, release)) }
-            main.post {
-                busy = false
-                if (result.isFailure) {
-                    apk(c, release).delete(); state.value = View(Phase.Failed, release)
-                } else {
-                    val opened = runCatching { ForkInstaller.open(c, apk(c, release)) }
-                    pendingInstall = opened.getOrNull() == false
-                    state.value = if (opened.isFailure) View(Phase.Failed, release)
-                        else View(Phase.Ready, release, installPermission = pendingInstall)
-                }
-            }
-        }
+    /** The person tapped Update: the browser downloads the release's APK from GitHub (Release only accepts a GitHub
+     * HTTPS address), and opening the download hands it to Android's installer. */
+    fun update(context: Context) {
+        val r = (flow.value as? State.Available)?.release ?: return
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { context.startActivity(open) } catch (e: ActivityNotFoundException) { }
     }
 
     @Composable fun HomeCard() {
-        val view = state.collectAsState().value
-        if (view.phase in setOf(Phase.Available, Phase.Downloading, Phase.Ready, Phase.Verifying) ||
-            (view.phase == Phase.Failed && view.release != null)) UpdateCard(view)
-    }
-
-    @Composable private fun UpdateCard(view: View) {
-        val c = LocalContext.current.applicationContext
-        val release = view.release ?: return
+        val c = LocalContext.current
+        val r = (state.collectAsState().value as? State.Available)?.release ?: return
         Card {
-            Entry(stringResource(R.string.fork_update_available), release.version, value = "")
-            when (view.phase) {
-                Phase.Downloading -> {
-                    Entry(stringResource(R.string.fork_update_downloading, view.percent), value = "")
-                    Action(stringResource(R.string.fork_update_cancel)) { transfer?.cancel() }
-                }
-                Phase.Verifying -> Entry(stringResource(R.string.fork_update_verifying), value = "")
-                Phase.Ready -> {
-                    if (view.installPermission) Entry(stringResource(R.string.fork_update_permission), value = "", titleLines = 4)
-                    Action(stringResource(R.string.fork_update_install)) { install(c) }
-                }
-                else -> {
-                    if (view.phase == Phase.Failed) Entry(stringResource(R.string.fork_update_download_failed), value = "", titleLines = 4)
-                    Action(stringResource(R.string.fork_update_download)) { download(c, release) }
-                }
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Label(stringResource(R.string.updates_available, r.version, r.code), weight = FontWeight.SemiBold, lines = 2)
+                Label(Formatter.formatShortFileSize(c, r.size), muted = true, size = 14)
+                Spacer(Modifier.height(4.dp))
+                Primary(stringResource(R.string.updates_update)) { update(c) }
+                Label(stringResource(R.string.updates_browser_note), muted = true, size = 13, lines = 5)
+                // Android closes an open keyboard while it replaces the app; Hex Remote stays the chosen one.
+                Label(stringResource(R.string.updates_keyboard_note), muted = true, size = 13, lines = 3)
             }
-            Label(stringResource(R.string.fork_update_install_note), muted = true, size = 13, lines = 4)
         }
     }
 
     @Composable fun SettingsCard() {
-        val c = LocalContext.current.applicationContext
-        val view = state.collectAsState().value
-        var automatic by remember { mutableStateOf(prefs(c).getBoolean("automatic", true)) }
-        val version = remember { installed(c).versionName.orEmpty() }
+        val c = LocalContext.current
+        val s = state.collectAsState().value
+        var auto by remember { mutableStateOf(automatic(c)) }
+        val info = remember { installed(c) }
         Card {
-            Toggle(stringResource(R.string.fork_update_auto), stringResource(R.string.fork_update_auto_detail), automatic) {
-                automatic = it; prefs(c).edit().putBoolean("automatic", it).apply()
-                if (it) appOpened(c)
+            Toggle(stringResource(R.string.updates_auto), stringResource(R.string.updates_auto_detail), auto) {
+                auto = it; prefs(c).edit().putBoolean("automatic", it).apply()
             }
             Rule()
-            Entry(stringResource(R.string.fork_update_check), stringResource(R.string.fork_update_installed, version),
-                value = when (view.phase) {
-                    Phase.Checking -> stringResource(R.string.fork_update_checking)
-                    Phase.Current -> stringResource(R.string.fork_update_current)
-                    Phase.Failed -> if (view.release == null) stringResource(R.string.fork_update_check_failed) else ""
-                    else -> ""
-                }, action = if (view.phase in setOf(Phase.Checking, Phase.Downloading, Phase.Verifying)) null else ({ check(c) }))
+            Entry(stringResource(R.string.updates_check_now), stringResource(R.string.updates_installed, info.versionName.orEmpty(), info.longVersionCode),
+                when (s) {
+                    State.Checking -> stringResource(R.string.updates_checking)
+                    State.Current -> stringResource(R.string.updates_current)
+                    is State.CheckFailed -> stringResource(R.string.updates_check_failed)
+                    State.Idle -> ""
+                    is State.Available -> stringResource(R.string.updates_ready)
+                }, { checkNow(c) })
+        }
+    }
+
+    @Composable private fun Primary(text: String, onClick: () -> Unit) {
+        Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp)).background(colorResource(R.color.ink))
+            .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+            Label(text, inverted = true, weight = FontWeight.SemiBold)
         }
     }
 }

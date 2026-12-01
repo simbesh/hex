@@ -1,18 +1,17 @@
-<resources>
-    <string name="fork_update_available">Hex Remote update available</string>
-    <string name="fork_update_auto">Check for updates automatically</string>
-    <string name="fork_update_auto_detail">Check simbesh/hex releases when you open the app, at most every six hours. Downloads start only when you choose.</string>
-    <string name="fork_update_check">Check for updates</string>
-    <string name="fork_update_installed">Installed: %1$s</string>
-    <string name="fork_update_checking">Checking…</string>
-    <string name="fork_update_current">Up to date</string>
-    <string name="fork_update_check_failed">Check failed. Try again.</string>
-    <string name="fork_update_download">Download update</string>
-    <string name="fork_update_downloading">Downloading… %1$d%%</string>
-    <string name="fork_update_cancel">Cancel download</string>
-    <string name="fork_update_verifying">Verifying update…</string>
-    <string name="fork_update_install">Install update</string>
-    <string name="fork_update_permission">Allow installs from Hex Remote in Android settings, then return here.</string>
-    <string name="fork_update_download_failed">Could not download or verify this update. Check your connection and try again.</string>
-    <string name="fork_update_install_note">Android will ask before installing. Your settings and paired computer are preserved.</string>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="settings_privacy_updates">To find updates, Hex Remote asks GitHub for its latest version when you open it and at most once a day from the keyboard. That request carries nothing about you or what you type, though GitHub sees your internet address, as with any website. Turn it off with Check for updates automatically.</string>
+    <string name="updates_available">Hex Remote %1$s (build %2$d) is available</string>
+    <string name="updates_update">Download update</string>
+    <string name="updates_browser_note">Your browser downloads it from GitHub. Open the download and tap Update when Android asks. The first time, Android asks you to allow your browser to install apps. Allow it, go back, and tap the download again.</string>
+    <string name="updates_keyboard_note">Updating closes the keyboard for a moment. Tap a text field to bring it back.</string>
+    <string name="updates_auto">Check for updates automatically</string>
+    <string name="updates_auto_detail">When you open Hex Remote, and once a day from the keyboard</string>
+    <string name="updates_check_now">Check now</string>
+    <string name="updates_installed">Version %1$s, build %2$d</string>
+    <string name="updates_checking">Checking…</string>
+    <string name="updates_current">Up to date</string>
+    <string name="updates_check_failed">Couldn’t check</string>
+    <string name="updates_ready">Update available</string>
+    <string name="updates_strip">Hex Remote update available</string>
+    <string name="updates_strip_dismiss">Dismiss</string>
 </resources>

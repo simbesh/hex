@@ -161,25 +161,22 @@ silently changing existing pairings.
 
 ## In-app updates
 
-Hex Remote checks `simbesh/hex` GitHub releases when the app opens, at most once
-per six hours. **Check for updates automatically** can be disabled; **Check for
-updates** on the home screen always supports an explicit check. The keyboard
-and transcription paths never trigger update network traffic. The updater
-includes the fork's development prereleases and compares Android build codes,
-not upstream version strings. It never selects desktop or upstream APKs.
+From fork build 13, Hex Remote follows upstream Preview's browser update flow.
+It checks `simbesh/hex` releases when the app opens and at most once a day from
+non-password keyboard fields. Checks run on a background worker, outside the
+transcription path. Automatic checks can be disabled; **Check now** remains
+available. Development prereleases are included and ordered by Android build
+code. Desktop and upstream APKs are never selected.
 
-**Download update** downloads the selected ARM64 APK into private cache, with
-progress and cancellation. Before enabling **Install update**, Hex verifies
-the GitHub asset SHA-256, size, package identity, version/build, minimum Android
-version and signing certificate against the installed app. Installation
-rechecks these values. Failed checks or downloads do not alter the running app.
+An available update appears on the home screen and in a dismissible keyboard
+notice. Tapping the notice opens Hex Remote; **Download update** opens the
+validated fork APK URL in the browser. The browser downloads it; open the file
+and confirm **Update** in Android's installer. The browser may require permission
+to install unknown apps. Hex Remote itself requests no install permission and
+no longer downloads or installs APKs. Old private updater cache files are removed.
 
-Android requires signed APKs even outside Google Play. The fork retains the
-existing development key. **Install update** opens Android's installer for user
-confirmation; the first install may require allowing installs from Hex Remote
-in Android settings. Return to the app afterward. Settings and pairings survive
-normal in-place updates. No silent installation or root access is used.
-
-Install the first updater-enabled APK manually; earlier builds cannot discover
-it themselves. The Play release and upstream Preview implementations remain
-separate from this fork updater.
+Android enforces the package signing identity during installation. Preserve the
+existing signing key and package ID so settings and pairings survive upgrades.
+Builds 11 and 12 can install build 13 using their existing in-app downloader;
+afterward updates use the browser. Play and upstream Preview builds retain their
+own update implementations.

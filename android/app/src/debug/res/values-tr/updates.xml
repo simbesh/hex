@@ -1,18 +1,17 @@
-<resources>
-    <string name="fork_update_available">Hex Remote güncellemesi mevcut</string>
-    <string name="fork_update_auto">Güncellemeleri otomatik denetle</string>
-    <string name="fork_update_auto_detail">Uygulamayı açtığınızda en fazla altı saatte bir simbesh/hex sürümlerini denetler. İndirmeler yalnızca siz seçtiğinizde başlar.</string>
-    <string name="fork_update_check">Güncellemeleri denetle</string>
-    <string name="fork_update_installed">Yüklü: %1$s</string>
-    <string name="fork_update_checking">Denetleniyor…</string>
-    <string name="fork_update_current">Güncel</string>
-    <string name="fork_update_check_failed">Denetleme başarısız. Tekrar deneyin.</string>
-    <string name="fork_update_download">Güncellemeyi indir</string>
-    <string name="fork_update_downloading">İndiriliyor… %1$d%%</string>
-    <string name="fork_update_cancel">İndirmeyi iptal et</string>
-    <string name="fork_update_verifying">Güncelleme doğrulanıyor…</string>
-    <string name="fork_update_install">Güncellemeyi yükle</string>
-    <string name="fork_update_permission">Android ayarlarında Hex Remote kaynağından yüklemeye izin verin, ardından buraya dönün.</string>
-    <string name="fork_update_download_failed">Bu güncelleme indirilemedi veya doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
-    <string name="fork_update_install_note">Android yüklemeden önce onay ister. Ayarlarınız ve eşleştirilmiş bilgisayarınız korunur.</string>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="settings_privacy_updates">Güncellemeleri bulmak için Hex Remote, onu açtığınızda ve klavyeden günde en fazla bir kez GitHub\'a en son sürümünü sorar. Bu istek sizinle veya yazdıklarınızla ilgili hiçbir şey taşımaz; ancak her web sitesinde olduğu gibi GitHub internet adresinizi görür. “Güncellemeleri otomatik olarak denetle” ile kapatabilirsiniz.</string>
+    <string name="updates_available">Hex Remote %1$s (derleme %2$d) kullanılabilir</string>
+    <string name="updates_update">Güncellemeyi indir</string>
+    <string name="updates_browser_note">Tarayıcınız onu GitHub\'dan indirir. İndirilen dosyayı açın ve Android sorduğunda Güncelle\'ye dokunun. İlk seferde Android, tarayıcınızın uygulama yüklemesine izin vermenizi ister. İzin verin, geri dönün ve indirilen dosyaya yeniden dokunun.</string>
+    <string name="updates_keyboard_note">Güncelleme, klavyeyi bir anlığına kapatır. Geri getirmek için bir metin alanına dokunun.</string>
+    <string name="updates_auto">Güncellemeleri otomatik olarak denetle</string>
+    <string name="updates_auto_detail">Hex Remote\'u açtığınızda ve klavyeden günde bir kez</string>
+    <string name="updates_check_now">Şimdi denetle</string>
+    <string name="updates_installed">Sürüm %1$s, derleme %2$d</string>
+    <string name="updates_checking">Denetleniyor…</string>
+    <string name="updates_current">Güncel</string>
+    <string name="updates_check_failed">Denetlenemedi</string>
+    <string name="updates_ready">Güncelleme var</string>
+    <string name="updates_strip">Hex Remote güncellemesi var</string>
+    <string name="updates_strip_dismiss">Kapat</string>
 </resources>

@@ -1,18 +1,17 @@
-<resources>
-    <string name="fork_update_available">Hex Remote 有可用更新</string>
-    <string name="fork_update_auto">自动检查更新</string>
-    <string name="fork_update_auto_detail">打开应用时检查 simbesh/hex 发布版本，最多每六小时一次。只有在您选择后才会开始下载。</string>
-    <string name="fork_update_check">检查更新</string>
-    <string name="fork_update_installed">已安装：%1$s</string>
-    <string name="fork_update_checking">正在检查…</string>
-    <string name="fork_update_current">已是最新版本</string>
-    <string name="fork_update_check_failed">检查失败，请重试。</string>
-    <string name="fork_update_download">下载更新</string>
-    <string name="fork_update_downloading">正在下载… %1$d%%</string>
-    <string name="fork_update_cancel">取消下载</string>
-    <string name="fork_update_verifying">正在验证更新…</string>
-    <string name="fork_update_install">安装更新</string>
-    <string name="fork_update_permission">在 Android 设置中允许 Hex Remote 安装应用，然后返回此处。</string>
-    <string name="fork_update_download_failed">无法下载或验证此更新。请检查网络连接后重试。</string>
-    <string name="fork_update_install_note">Android 会在安装前请求确认。您的设置和已配对的电脑将保留。</string>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="settings_privacy_updates">为了查找更新，Hex Remote 会在你打开它时，以及每天最多一次在键盘上，向 GitHub 询问最新版本。这个请求不包含任何关于你或你输入内容的信息，不过和访问任何网站一样，GitHub 会看到你的网络地址。可以用“自动检查更新”关闭。</string>
+    <string name="updates_available">Hex Remote %1$s（版本号 %2$d）已可更新</string>
+    <string name="updates_update">下载更新</string>
+    <string name="updates_browser_note">浏览器会从 GitHub 下载更新。打开下载的文件，在 Android 询问时点按“更新”。第一次时，Android 会请你允许浏览器安装应用。允许后返回，再点按一次下载的文件。</string>
+    <string name="updates_keyboard_note">更新时键盘会暂时关闭，点按文本框即可重新打开。</string>
+    <string name="updates_auto">自动检查更新</string>
+    <string name="updates_auto_detail">打开 Hex Remote 时，以及每天一次从键盘检查</string>
+    <string name="updates_check_now">立即检查</string>
+    <string name="updates_installed">版本 %1$s，版本号 %2$d</string>
+    <string name="updates_checking">正在检查…</string>
+    <string name="updates_current">已是最新版本</string>
+    <string name="updates_check_failed">无法检查</string>
+    <string name="updates_ready">有可用更新</string>
+    <string name="updates_strip">Hex Remote 有可用更新</string>
+    <string name="updates_strip_dismiss">关闭</string>
 </resources>
