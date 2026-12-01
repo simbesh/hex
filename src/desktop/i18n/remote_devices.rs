@@ -20,6 +20,14 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Check the server address and private listening IP", ["Sprawdź adres serwera i prywatny IP nasłuchu", "请检查服务器地址和专用监听 IP", "サーバーアドレスとプライベート待ち受け IP を確認してください", "Serveradresse und private Listener-IP prüfen", "Comprueba la dirección del servidor y la IP privada de escucha", "Перевірте адресу сервера та приватну IP-адресу"]),
     ("Restart Hex to apply the listener settings", ["Uruchom Hex ponownie, aby zastosować ustawienia nasłuchu", "重启 Hex 以应用监听设置", "待ち受け設定を適用するには Hex を再起動してください", "Hex neu starten, um die Listener-Einstellungen anzuwenden", "Reinicia Hex para aplicar los ajustes de escucha", "Перезапустіть Hex, щоб застосувати налаштування"]),
     ("Use an existing LAN, VPN or HTTPS proxy. HTTP requires a trusted private network.", ["Użyj istniejącej sieci LAN, VPN lub proxy HTTPS. HTTP wymaga zaufanej sieci prywatnej.", "使用现有的局域网、VPN 或 HTTPS 代理。HTTP 需要可信的专用网络。", "既存の LAN、VPN、HTTPS プロキシを使用します。HTTP には信頼できるプライベートネットワークが必要です。", "Vorhandenes LAN, VPN oder HTTPS-Proxy verwenden. HTTP erfordert ein vertrauenswürdiges privates Netzwerk.", "Usa una LAN, VPN o proxy HTTPS existente. HTTP requiere una red privada de confianza.", "Використовуйте наявну LAN, VPN або HTTPS-проксі. HTTP потребує довіреної приватної мережі."]),
+    ("Unknown device type", ["Nieznany typ urządzenia", "未知设备类型", "不明なデバイスの種類", "Unbekannter Gerätetyp", "Tipo de dispositivo desconocido", "Невідомий тип пристрою"]),
+
+    ("Paired: {}", ["Sparowano: {}", "配对时间：{}", "ペアリング日時: {}", "Gekoppelt: {}", "Emparejado: {}", "Сполучено: {}"]),
+
+    ("Last used: {}", ["Ostatnio używane: {}", "上次使用：{}", "最終使用: {}", "Zuletzt verwendet: {}", "Último uso: {}", "Востаннє використано: {}"]),
+
+    ("Not recorded", ["Nie zarejestrowano", "未记录", "記録なし", "Nicht erfasst", "Sin registrar", "Не записано"]),
+
 ];
 
 #[rustfmt::skip]
@@ -42,6 +50,10 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Check the server address and private listening IP", "Vérifiez l’adresse du serveur et l’IP privée d’écoute"),
     ("Restart Hex to apply the listener settings", "Redémarrez Hex pour appliquer les paramètres d’écoute"),
     ("Use an existing LAN, VPN or HTTPS proxy. HTTP requires a trusted private network.", "Utilisez un réseau local, un VPN ou un proxy HTTPS existant. HTTP exige un réseau privé de confiance."),
+    ("Unknown device type", "Type d’appareil inconnu"),
+    ("Paired: {}", "Associé : {}"),
+    ("Last used: {}", "Dernière utilisation : {}"),
+    ("Not recorded", "Non enregistré"),
 ];
 
 #[rustfmt::skip]
@@ -64,6 +76,10 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Check the server address and private listening IP", "Verifique o endereço do servidor e o IP privado de escuta"),
     ("Restart Hex to apply the listener settings", "Reinicie o Hex para aplicar as configurações de escuta"),
     ("Use an existing LAN, VPN or HTTPS proxy. HTTP requires a trusted private network.", "Use uma LAN, VPN ou proxy HTTPS existente. HTTP exige uma rede privada confiável."),
+    ("Unknown device type", "Tipo de dispositivo desconhecido"),
+    ("Paired: {}", "Emparelhado: {}"),
+    ("Last used: {}", "Último uso: {}"),
+    ("Not recorded", "Não registrado"),
 ];
 
 #[rustfmt::skip]
@@ -86,6 +102,10 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Check the server address and private listening IP", "Проверьте адрес сервера и частный IP прослушивания"),
     ("Restart Hex to apply the listener settings", "Перезапустите Hex для применения настроек"),
     ("Use an existing LAN, VPN or HTTPS proxy. HTTP requires a trusted private network.", "Используйте существующую LAN, VPN или HTTPS-прокси. Для HTTP нужна доверенная частная сеть."),
+    ("Unknown device type", "Неизвестный тип устройства"),
+    ("Paired: {}", "Сопряжено: {}"),
+    ("Last used: {}", "Последнее использование: {}"),
+    ("Not recorded", "Не записано"),
 ];
 
 #[rustfmt::skip]
@@ -108,6 +128,10 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Check the server address and private listening IP", "Ellenőrizze a kiszolgáló címét és a privát figyelő IP-címet"),
     ("Restart Hex to apply the listener settings", "Indítsa újra a Hex alkalmazást a beállítások alkalmazásához"),
     ("Use an existing LAN, VPN or HTTPS proxy. HTTP requires a trusted private network.", "Használjon meglévő LAN-t, VPN-t vagy HTTPS-proxyt. A HTTP megbízható privát hálózatot igényel."),
+    ("Unknown device type", "Ismeretlen eszköztípus"),
+    ("Paired: {}", "Párosítva: {}"),
+    ("Last used: {}", "Utoljára használva: {}"),
+    ("Not recorded", "Nincs rögzítve"),
 ];
 
 #[rustfmt::skip]
@@ -130,4 +154,8 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
     ("Check the server address and private listening IP", "Sunucu adresini ve özel dinleme IP adresini kontrol edin"),
     ("Restart Hex to apply the listener settings", "Dinleme ayarlarını uygulamak için Hex’i yeniden başlatın"),
     ("Use an existing LAN, VPN or HTTPS proxy. HTTP requires a trusted private network.", "Mevcut LAN, VPN veya HTTPS proxy kullanın. HTTP güvenilir bir özel ağ gerektirir."),
+    ("Unknown device type", "Bilinmeyen cihaz türü"),
+    ("Paired: {}", "Eşleştirildi: {}"),
+    ("Last used: {}", "Son kullanım: {}"),
+    ("Not recorded", "Kaydedilmedi"),
 ];

@@ -25,7 +25,7 @@ class RemoteClientTest {
     @Test fun `pairing matches the desktop protocol and accepts its revocable token`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"token":"$token","machineId":"test-machine","machineLabel":"Test computer"}"""))
-            val paired = client(server).pair("ABCD-EFGH-JKLM", "Android")
+            val paired = client(server).pair("ABCD-EFGH-JKLM", "Android-emulated-20261201T120000Z")
             assertEquals(token, paired.token)
             assertEquals("Test computer", paired.name)
             val request = server.takeRequest(1, TimeUnit.SECONDS)!!
@@ -34,7 +34,8 @@ class RemoteClientTest {
             assertNull(request.getHeader("Authorization"))
             val json = org.json.JSONObject(request.body.readUtf8())
             assertEquals("ABCD-EFGH-JKLM", json.getString("code"))
-            assertEquals("Android", json.getString("label"))
+            assertEquals("Android-emulated-20261201T120000Z", json.getString("label"))
+            assertEquals("android", json.getString("platform"))
         }
     }
 
@@ -103,16 +104,16 @@ class RemoteClientTest {
     @Test fun `invalid pairing response and expired codes are failures`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(403))
-            failed(RemoteProblem.PairingCode) { client(server).pair("expired", "Android") }
+            failed(RemoteProblem.PairingCode) { client(server).pair("expired", "Android-emulated-20261201T120000Z") }
             server.enqueue(MockResponse().setBody("{}"))
-            failed(RemoteProblem.Response) { client(server).pair("code", "Android") }
+            failed(RemoteProblem.Response) { client(server).pair("code", "Android-emulated-20261201T120000Z") }
         }
     }
 
     @Test fun `redirects cannot forward pairing secrets to another server`() {
         MockWebServer().use { server -> MockWebServer().use { other ->
             server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", other.url("/pair")))
-            failed(RemoteProblem.Response) { client(server).pair("one-time-code", "Android") }
+            failed(RemoteProblem.Response) { client(server).pair("one-time-code", "Android-emulated-20261201T120000Z") }
             assertEquals(0, other.requestCount)
         } }
     }
@@ -120,7 +121,7 @@ class RemoteClientTest {
     @Test fun `HTTP is opt in and public destinations are refused before upload`() {
         failed(RemoteProblem.Address) { RemoteEndpoint.parse("http://192.168.1.20:47831") }
         failed(RemoteProblem.Address) {
-            RemoteClient(RemoteEndpoint.parse("http://8.8.8.8", true)).pair("secret", "Android")
+            RemoteClient(RemoteEndpoint.parse("http://8.8.8.8", true)).pair("secret", "Android-emulated-20261201T120000Z")
         }
         listOf("https://user:pass@example.com", "https://example.com/path", "https://example.com/?token=secret")
             .forEach { failed(RemoteProblem.Address) { RemoteEndpoint.parse(it) } }

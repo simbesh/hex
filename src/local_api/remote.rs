@@ -39,6 +39,7 @@ use super::{
     read_body_bounded, serve, streams, wait_for_transcript, write_response,
 };
 
+mod completion;
 mod journal;
 mod progress;
 mod rewrite;
@@ -84,6 +85,8 @@ struct Machine {
 struct PairRequest {
     code: String,
     label: String,
+    #[serde(default)]
+    platform: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -220,6 +223,7 @@ fn stream_action(request: HttpRequest, path: &str, context: &HttpContext) -> Req
     });
     match stream {
         Some(stream) => RequestAction::Remote(Action::StreamFinish {
+            device_id: device.id,
             stream,
             application,
         }),
@@ -242,6 +246,7 @@ fn dictation_action(request: HttpRequest, progress: bool) -> RequestAction {
         .clone()
         .unwrap_or_else(|| device.label.clone());
     RequestAction::Remote(Action::Dictation {
+        device_id: device.id,
         application,
         content_length,
         body_prefix: request.body_prefix,
@@ -256,16 +261,19 @@ pub(super) enum Action {
         body_prefix: Vec<u8>,
     },
     Dictation {
+        device_id: String,
         application: String,
         content_length: usize,
         body_prefix: Vec<u8>,
         progress: bool,
     },
     Timed {
+        device_id: String,
         content_length: usize,
         body_prefix: Vec<u8>,
     },
     StreamFinish {
+        device_id: String,
         stream: std::sync::Arc<crate::transcription::stream::Stream>,
         application: String,
     },
@@ -283,12 +291,14 @@ pub(super) fn handle(connection: &mut TcpStream, action: Action, context: &HttpC
             body_prefix,
         } => pair(connection, content_length, body_prefix, context),
         Action::Dictation {
+            device_id,
             application,
             content_length,
             body_prefix,
             progress,
         } => dictate(
             connection,
+            device_id,
             application,
             content_length,
             body_prefix,
@@ -296,13 +306,15 @@ pub(super) fn handle(connection: &mut TcpStream, action: Action, context: &HttpC
             context,
         ),
         Action::Timed {
+            device_id,
             content_length,
             body_prefix,
-        } => timed::transcribe(connection, content_length, body_prefix, context),
+        } => timed::transcribe(connection, device_id, content_length, body_prefix, context),
         Action::StreamFinish {
+            device_id,
             stream,
             application,
-        } => progress::finish_stream(connection, &stream, application, context),
+        } => progress::finish_stream(connection, device_id, &stream, application, context),
         Action::Vocabulary {
             remove,
             content_length,
@@ -330,11 +342,15 @@ fn pair(stream: &mut TcpStream, content_length: usize, mut body: Vec<u8>, contex
 }
 
 fn redeem(request: &PairRequest) -> HttpResponse {
-    let redeemed = crate::remote::pairing::redeem_pairing_code(&request.code, &request.label)
-        .and_then(|pairing| Ok((pairing, crate::remote::pairing::machine_id()?)));
+    let redeemed = crate::remote::pairing::redeem_pairing_code(
+        &request.code,
+        &request.label,
+        request.platform.as_deref(),
+    )
+    .and_then(|pairing| Ok((pairing, crate::remote::pairing::machine_id()?)));
     match redeemed {
         Ok((Some(pairing), machine_id)) => {
-            tracing::info!(device = %pairing.device.label, "remote device paired");
+            tracing::info!("remote device paired");
             HttpResponse::json(
                 200,
                 &PairResponse {
@@ -355,6 +371,7 @@ fn redeem(request: &PairRequest) -> HttpResponse {
 
 fn dictate(
     stream: &mut TcpStream,
+    device_id: String,
     application: String,
     content_length: usize,
     body: Vec<u8>,
@@ -372,7 +389,7 @@ fn dictate(
         ) {
             Ok(clip) => {
                 let upload_ms = uploading.elapsed().as_millis() as u64;
-                progress::dictate(stream, clip, upload_ms, application, context);
+                progress::dictate(stream, device_id, clip, upload_ms, application, context);
             }
             Err(Some(response)) => {
                 let _ = write_response(stream, response);
@@ -384,7 +401,7 @@ fn dictate(
     if let Some(response) =
         transcribe_and_process(stream, application, content_length, body, context)
     {
-        let _ = write_response(stream, response);
+        completion::respond(stream, response, &device_id);
     }
 }
 
@@ -395,7 +412,7 @@ fn transcribe_and_process(
     body: Vec<u8>,
     context: &HttpContext,
 ) -> Option<HttpResponse> {
-    let settings = match crate::app_settings::AppSettings::load() {
+    let settings = match crate::app_settings::AppSettings::read() {
         Ok(settings) => settings,
         Err(error) => {
             tracing::error!(error = %format!("{error:#}"), "remote dictation could not read settings");
@@ -432,7 +449,6 @@ fn transcribe_and_process(
         Err(response) => return response,
     };
     let text = process(&raw, application, None).text;
-    tracing::info!(duration_ms, "remote dictation processed");
     Some(HttpResponse::json(
         200,
         &DictationResponse {
@@ -451,7 +467,7 @@ pub(super) fn process(
     application: String,
     deadline: Option<std::time::Duration>,
 ) -> crate::dictation::processor::Processed {
-    let mut settings = match crate::app_settings::AppSettings::load() {
+    let mut settings = match crate::app_settings::AppSettings::read() {
         Ok(settings) => settings,
         Err(error) => {
             tracing::error!(error = %format!("{error:#}"), "remote dictation could not read settings");

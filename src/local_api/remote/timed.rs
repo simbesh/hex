@@ -27,9 +27,9 @@ const LOCAL_DICTATION_POLL: Duration = Duration::from_millis(50);
 const UPLOAD_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
 pub(super) fn action(request: HttpRequest) -> RequestAction {
-    if paired_device(&request).is_none() {
+    let Some(device) = paired_device(&request) else {
         return RequestAction::Respond(HttpResponse::code(401, "not-paired"));
-    }
+    };
     if !request.has_content_type("audio/wav") {
         return RequestAction::Respond(HttpResponse::code(415, "unsupported-audio"));
     }
@@ -37,6 +37,7 @@ pub(super) fn action(request: HttpRequest) -> RequestAction {
         return RequestAction::Respond(HttpResponse::code(411, "length-required"));
     };
     RequestAction::Remote(Action::Timed {
+        device_id: device.id,
         content_length,
         body_prefix: request.body_prefix,
     })
@@ -44,6 +45,7 @@ pub(super) fn action(request: HttpRequest) -> RequestAction {
 
 pub(super) fn transcribe(
     stream: &mut TcpStream,
+    device_id: String,
     content_length: usize,
     body: Vec<u8>,
     context: &HttpContext,
@@ -65,16 +67,8 @@ pub(super) fn transcribe(
     let response = if clip.duration_ms > MAX_CLIP_MS {
         HttpResponse::code(413, "clip-too-long")
     } else if let Some(engine) = TranscriptionEngine::shared() {
-        let started = std::time::Instant::now();
         match timed(&engine, clip.samples().to_vec()) {
-            Ok(transcript) => {
-                tracing::info!(
-                    duration_ms = clip.duration_ms,
-                    latency_ms = started.elapsed().as_millis() as u64,
-                    "remote timed transcription"
-                );
-                HttpResponse::json(200, &transcript)
-            }
+            Ok(transcript) => HttpResponse::json(200, &transcript),
             Err(error) => {
                 tracing::error!(error = %format!("{error:#}"), "remote timed transcription failed");
                 HttpResponse::code(500, "transcription-failed")
@@ -83,7 +77,7 @@ pub(super) fn transcribe(
     } else {
         HttpResponse::code(503, "engine-unavailable")
     };
-    let _ = write_response(stream, response);
+    super::completion::respond(stream, response, &device_id);
 }
 
 pub(super) fn timed(engine: &TranscriptionEngine, samples: Vec<f32>) -> Result<Transcript> {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.colorResource
@@ -49,6 +50,8 @@ class RemoteSettingsActivity : ComponentActivity() {
 
 @Composable
 private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) {
+    val context = LocalContext.current
+    var deviceName by remember { mutableStateOf(RemoteDeviceName.current(context)) }
     var metadata by remember { mutableStateOf(store.metadata()) }
     var enabled by remember { mutableStateOf(store.enabled) }
     var fallback by remember { mutableStateOf(store.fallback) }
@@ -143,6 +146,8 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                 }
                 Rule()
                 RemoteField(stringResource(R.string.remote_code), code, !busy, KeyboardType.Ascii) { code = it; problem = null }
+                Rule()
+                RemoteField(stringResource(R.string.remote_device_name), deviceName, !busy, KeyboardType.Text) { deviceName = it.take(64) }
             }
             Card {
                 Toggle(stringResource(R.string.remote_http), stringResource(R.string.remote_http_detail), allowHttp,
@@ -153,7 +158,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                 Label(stringResource(R.string.remote_pairing), muted = true)
                 Action(stringResource(R.string.home_cancel)) { operation?.cancel() }
             } else {
-                val ready = enabled && address.isNotBlank() && code.isNotBlank()
+                val ready = enabled && address.isNotBlank() && code.isNotBlank() && deviceName.isNotBlank()
                 Box(Modifier.fillMaxWidth().background(colorResource(if (ready) R.color.ink else R.color.modifier),
                     androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
                     .clickable(enabled = ready, role = Role.Button) {
@@ -163,7 +168,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                                 val endpoint = RemoteEndpoint.parse(address, allowHttp)
                                 val client = RemoteClient(endpoint)
                                 operation = client
-                                val paired = withContext(Dispatchers.IO) { client.pair(code, android.os.Build.MODEL) }
+                                val paired = withContext(Dispatchers.IO) { client.pair(code, deviceName.trim()) }
                                 ensureActive()
                                 withContext(Dispatchers.IO) { store.save(endpoint, paired) }
                                 metadata = store.metadata(); code = ""; showPairing = false

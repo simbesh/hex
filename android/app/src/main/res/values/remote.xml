@@ -47,4 +47,5 @@
     <string name="remote_read_only">View only. Change these settings on the computer. Settings can change before your next recording.</string>
     <string name="remote_details_unsupported">This server does not provide settings. You can still dictate.</string>
     <string name="remote_compute">Compute device</string>
+    <string name="remote_device_name">Device name</string>
 </resources>
