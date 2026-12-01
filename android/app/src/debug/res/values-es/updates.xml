@@ -1,0 +1,18 @@
+<resources>
+    <string name="fork_update_available">Actualización de Hex Remote disponible</string>
+    <string name="fork_update_auto">Buscar actualizaciones automáticamente</string>
+    <string name="fork_update_auto_detail">Busca versiones de simbesh/hex al abrir la aplicación, como máximo cada seis horas. Las descargas solo comienzan cuando lo eliges.</string>
+    <string name="fork_update_check">Buscar actualizaciones</string>
+    <string name="fork_update_installed">Instalada: %1$s</string>
+    <string name="fork_update_checking">Buscando…</string>
+    <string name="fork_update_current">Actualizado</string>
+    <string name="fork_update_check_failed">Error al buscar. Inténtalo de nuevo.</string>
+    <string name="fork_update_download">Descargar actualización</string>
+    <string name="fork_update_downloading">Descargando… %1$d%%</string>
+    <string name="fork_update_cancel">Cancelar descarga</string>
+    <string name="fork_update_verifying">Verificando actualización…</string>
+    <string name="fork_update_install">Instalar actualización</string>
+    <string name="fork_update_permission">Permite las instalaciones desde Hex Remote en los ajustes de Android y vuelve aquí.</string>
+    <string name="fork_update_download_failed">No se pudo descargar o verificar esta actualización. Comprueba la conexión e inténtalo de nuevo.</string>
+    <string name="fork_update_install_note">Android pedirá confirmación antes de instalar. Se conservarán tus ajustes y el ordenador emparejado.</string>
+</resources>

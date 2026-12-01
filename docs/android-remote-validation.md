@@ -72,3 +72,18 @@ used unchanged; this fork installs or starts no VPN.
 - Response-path audit moved completion logs after delivery, avoided journal-only
   copies when journaling is disabled, and replaced migration/runtime-applying
   settings loads with read-only reads during transcription processing.
+
+## Fork in-app updater
+
+- All 476 Android JVM tests passed, including release/build ordering, draft and
+  unrelated release filtering, origin checks, duplicate assets, checksum/size
+  rejection, cancellation and package/version/certificate compatibility.
+- The emulator discovered the real fork release, downloaded and verified it,
+  cancelled and retried a download, opened Android’s unknown-source permission
+  screen, and reached Android’s update confirmation through a private content
+  URI. Android installed the published APK successfully; the saved remote
+  pairing preferences were byte-for-byte unchanged. The updater never runs
+  on keyboard-show or transcription paths.
+- Full Android lint reports 53 existing errors in unchanged files (remote
+  translations and pre-existing Android API usages). The fork updater adds no
+  lint errors; its strings cover all existing Android locales.

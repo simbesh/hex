@@ -124,7 +124,7 @@ in-place upgrades. No source checkout or Gradle code runs in the signing job.
 The default ABI is ARM64 for phones. These development APKs use application
 ID `ly.anoma.hex.remote` and the name **Hex Remote**, so they coexist with
 official Hex and Hex Preview. They are signed with the builder's debug key,
-have no automatic updater and are not Play Store releases. Preserve that key
+include a fork-specific updater and are not Play Store releases. Preserve that key
 to update the same installation. Production signing is a separate step.
 
 ## Current scope
@@ -158,3 +158,28 @@ then run the Android suite and the desktop checks for `remote`, `labs` and
 settings. Repeat a phone-to-desktop transcription before publishing an APK.
 If upstream ships a different protocol, migrate deliberately rather than
 silently changing existing pairings.
+
+## In-app updates
+
+Hex Remote checks `simbesh/hex` GitHub releases when the app opens, at most once
+per six hours. **Check for updates automatically** can be disabled; **Check for
+updates** on the home screen always supports an explicit check. The keyboard
+and transcription paths never trigger update network traffic. The updater
+includes the fork's development prereleases and compares Android build codes,
+not upstream version strings. It never selects desktop or upstream APKs.
+
+**Download update** downloads the selected ARM64 APK into private cache, with
+progress and cancellation. Before enabling **Install update**, Hex verifies
+the GitHub asset SHA-256, size, package identity, version/build, minimum Android
+version and signing certificate against the installed app. Installation
+rechecks these values. Failed checks or downloads do not alter the running app.
+
+Android requires signed APKs even outside Google Play. The fork retains the
+existing development key. **Install update** opens Android's installer for user
+confirmation; the first install may require allowing installs from Hex Remote
+in Android settings. Return to the app afterward. Settings and pairings survive
+normal in-place updates. No silent installation or root access is used.
+
+Install the first updater-enabled APK manually; earlier builds cannot discover
+it themselves. The Play release and upstream Preview implementations remain
+separate from this fork updater.
