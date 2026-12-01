@@ -33,8 +33,8 @@ computer address and private listen IP, choose **Pair device**, and scan the
 QR on your phone. Use **Restart Hex** after enabling or changing the listener.
 Keep the pairing window open until the phone connects. Paired devices appear
 in this window with their pairing date; **Remove…** revokes their access after
-confirmation. The sidebar identifies this build as an **Unofficial fork**
-below the version and links to its source.
+confirmation. The sidebar shows **fork: simbesh/hex**
+below the version, with the repository slug linking to its source.
 
 The CLI remains available:
 
