@@ -157,6 +157,9 @@ pub struct LabsSettings {
     /// for a coding agent on this Mac instead of the OpenCode rewrite and the
     /// cleanup (macOS).
     pub prompt_rewrite: bool,
+    /// A dictation shorter than its mode's word cutoff pastes without the
+    /// OpenCode rewrite (Labs › Paste short dictations fast).
+    pub skip_short_rewrites: bool,
     /// Ums, repeated words, false starts, and spoken corrections leave an
     /// English dictation: Hex's own tagger proposes the words to remove, on
     /// this Mac's CPU, and a guard admits them. It only removes words (macOS,
@@ -262,6 +265,10 @@ pub struct LabsSettings {
     /// Control Center's Mic Mode can offer Voice Isolation (macOS, Labs ›
     /// Voice isolation).
     pub voice_isolation: bool,
+    /// Short standalone spoken commands scroll and switch OpenCode sessions
+    /// silently with a brief HUD echo instead of pasting (macOS developer
+    /// builds, Labs › Voice remote).
+    pub voice_remote: bool,
     /// The meeting capsules float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux, issue 1274).
     pub gnome_meeting_capsules: bool,
     /// Annotate's capsule and ink float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux).
@@ -305,6 +312,12 @@ pub struct LabsSettings {
     /// malformed saved value is dropped by the settings loader, so this
     /// reads as all computer audio.
     pub meeting_audio_source_choice: crate::meeting::audio_source::SourceChoice,
+    /// Mute call playback to your ears while Hex keeps recording and
+    /// transcribing, and alert on watched names or topics in remote speech
+    /// (macOS developer builds; Labs › Meeting radar).
+    pub meeting_radar: bool,
+    /// Watched names or topics for Labs › Meeting radar.
+    pub meeting_radar_terms: Vec<String>,
     /// With `labs.annotate_replay` on, keeps a rolling 15 s display buffer via `SCClipBufferingOutput` (macOS 27+).
     pub annotate_replay: bool,
     /// An OpenCode service running in the default WSL distribution is used
@@ -580,6 +593,7 @@ impl Default for LabsSettings {
             clean_up_with_apple_intelligence: false,
             neutral_voice: false,
             prompt_rewrite: false,
+            skip_short_rewrites: false,
             cleanup_tagger: false,
             cleanup_tagger_v2: false,
             second_dictation_shortcut: false,
@@ -620,6 +634,7 @@ impl Default for LabsSettings {
             indicator_follows_mouse: false,
             liquid_glass_hud: false,
             voice_isolation: false,
+            voice_remote: false,
             annotate_replay: false,
             opencode_in_wsl: false,
             yolo_mode: false,
@@ -671,6 +686,8 @@ impl Default for LabsSettings {
             meeting_indicator_display: false,
             meeting_audio_source: false,
             meeting_audio_source_choice: crate::meeting::audio_source::SourceChoice::All,
+            meeting_radar: false,
+            meeting_radar_terms: Vec::new(),
             groups: std::collections::BTreeMap::new(),
             remote_devices: false,
             stop_when_call_ends: None,

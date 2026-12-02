@@ -107,3 +107,42 @@ used unchanged; this fork installs or starts no VPN.
   download/install code. Browser/Android now own download and installation.
 - Release workflow passes actionlint. Prior installer testing above documents
   builds 11–12; build 13 deliberately replaces that flow.
+
+## Upstream refresh (2026-12-02)
+
+- Integrated anomalyco/dev through `6e237bea` (46 commits). Carl's head remains
+  `9a633a35`; patch-equivalence inspection found no new remote changes to port.
+- Preserved the fork's paired-device router alongside upstream's blocking
+  connection setup and dedicated threads for long-lived local API streams.
+  Fixed the imported worker-pool test fixture to emit its level sample after
+  audio attachment: starting a second dictation prunes an earlier queued sample.
+  The fix changes test setup only.
+- Desktop build and `cargo clippy --locked --bin hex -- -D warnings` passed.
+  The targeted `scripts/check` run passed 1,110 Hex tests (four ignored) and
+  five router tests (one ignored), covering remote/local API, Labs, settings,
+  translations and Rune UI. Formatting, source-shape and Nix-pin checks passed.
+  An initial snapshot run selected an unavailable software Vulkan driver;
+  rerunning with the available GPU resolved the rendering failures.
+  Another 59 dictation processor, English casing and Bluetooth-policy tests
+  passed (two ignored). All 12 golden/render checks passed again with the
+  canonical test build label; affected light/dark images were inspected,
+  including remote pairing, device details and the fork footer.
+- Android ARM64 debug assembly and all 496 JVM tests passed. The APK retains
+  `ly.anoma.hex.remote`, Hex Remote, Android base version `0.2.3`, and the
+  expected signing certificate. Local validation used build 8; publication
+  continues to assign a new increasing build through the existing workflow.
+- All 63 site tests and 88 TypeScript SDK tests passed, together with SDK type
+  checking, build and package dry-run. The unchanged fork release workflow
+  passes actionlint.
+- Live isolated-server tests verified authenticated read-only settings, rejected
+  unauthenticated and revoked tokens, and completed progress, plain dictation
+  and timed transcription responses while the pairing metadata lock was held.
+  Last-used timestamps were saved after response completion; settings reads and
+  invalid audio did not change them.
+- An Android 16/API 36 x86_64 emulator installed the merged app, paired through
+  the real pairing form with a timestamped device name and separate Android
+  platform, displayed the loaded model and computer settings, and transcribed
+  injected fixture audio with local fallback disabled. The app displayed the
+  expected text and remote-computer attribution. No live microphone or audible
+  playback was used. The test pairing was revoked and the emulator's previous
+  remote preferences restored. This was not a physical-phone test.
