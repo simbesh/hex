@@ -84,7 +84,7 @@
     <string name="keyboard_menu_clipboard">Pano</string>
     <string name="keyboard_paste_copied">“%1$s” yapıştır</string>
     <string name="keyboard_menu_volume">Ses düzeyi</string>
-    <string name="keyboard_clipboard_empty">Kopyaladığınız metin burada bir saat görünür</string>
+    <string name="keyboard_clipboard_empty">Kopyaladığınız metin burada görünür</string>
     <string name="keyboard_clipboard_hint">Yapıştırmak için dokunun, sabitlemek veya silmek için basılı tutun</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="one">Kopyalanan %d metin temizlensin mi? Sabitlenenler kalır.</item>

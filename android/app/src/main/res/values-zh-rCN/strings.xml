@@ -129,7 +129,7 @@
     <string name="settings_privacy_lab_touch">你点击每个按键的平均位置。在实验室中点按“删除 Hex 学到的内容”即可删除。</string>
     <string name="settings_privacy_lab_fast_taps">一个数值，表示快速点击放宽的程度，根据你撤销的自动更正和你选择的更正调整。关闭此项，或在实验室中点按“删除 Hex 学到的内容”，即可重置。</string>
     <string name="settings_privacy_lab_model">只保存你最近几次听写的转写用时与说话时长之比以及几项计数，绝不保存文字或音频。关闭后即删除。</string>
-    <string name="settings_privacy_lab_clipboard">读取你复制的内容，并保留最近 20 条文字，未固定的保留一小时；跳过应用标记为敏感的内容和在密码栏打开时复制的内容。关闭后会全部删除。</string>
+    <string name="settings_privacy_lab_clipboard">读取你复制的内容并保存在这台手机上，不会按时间过期，最多保留设定数量的历史记录和 20 条固定文字。跳过敏感文字和在密码栏打开时复制的内容。关闭后会全部删除。</string>
     <string name="settings_privacy_lab_words">你选择导入的文件中的词语。关闭后不再用于建议；点按“移除导入的词语”即可删除。</string>
     <string name="settings_privacy_lab_learned">你保留原样输入的词，会加入 Android 的个人词典，其他键盘也能读取。可在那里删除，或在 Hex 添加时轻点提示行删除；卸载 Hex 不会删除它们。</string>
     <string name="settings_privacy_updates"></string>
@@ -249,7 +249,7 @@
     <string name="adaptive_touch_reset_confirm">要重置触控学习吗？</string>
     <string name="adaptive_touch_reset_action">重置</string>
     <string name="clipboard_history">剪贴板历史记录</string>
-    <string name="clipboard_history_detail">读取你复制的内容，并在这台手机上保留最近 20 条文字，未固定的保留一小时。跳过应用标记为敏感的内容。关闭后会全部删除。</string>
+    <string name="clipboard_history_detail">在这台手机上保存复制的文字，不会按时间过期，最多保留设定数量的历史记录和 20 条固定文字。跳过敏感文字。关闭后会全部删除。</string>
     <string name="offer_copied">提供刚复制的内容</string>
     <string name="offer_copied_detail">开启剪贴板历史记录和键盘工具后，2 分钟内复制的文字会在空白输入框的工具栏中显示一次。点按即可输入，点 ✕ 隐藏。</string>
     <string name="password_manager_suggestions">密码管理器建议</string>
@@ -396,4 +396,6 @@
     <string name="quick_hint">请说话，然后点按“完成听写”</string>
     <string name="quick_copied">已复制。请粘贴到你刚才输入的位置。</string>
     <string name="quick_close">关闭</string>
+    <string name="clipboard_history_size">历史记录数量</string>
+    <string name="clipboard_history_size_detail">未固定文字的上限：20、50 或 100 条。调低上限会删除最久未复制或粘贴的文字。固定文字始终排在最前面。</string>
 </resources>

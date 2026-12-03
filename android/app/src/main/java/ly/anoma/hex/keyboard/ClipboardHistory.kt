@@ -6,19 +6,19 @@ import android.content.Context
 import android.os.PersistableBundle
 import android.util.AtomicFile
 import java.io.File
+import ly.anoma.hex.typing.TypingPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** A text Labs › Keyboard › Clipboard history keeps: what was copied, when Android says it was, and whether it is pinned. */
-internal data class CopiedText(val text: String, val copiedAt: Long, val pinned: Boolean = false)
+internal data class CopiedText(val text: String, val copiedAt: Long, val pinned: Boolean = false, val usedAt: Long = copiedAt)
 
 /** Clipboard history's rules, without Android: what is kept, in which order and for how long. */
 internal object ClipboardRules {
     /** Unpinned texts kept, newest first; pinned ones have their own limit. */
     const val RECENT = 20
+    val SIZES = listOf(20, 50, 100)
     const val PINNED = 20
-    /** An unpinned text goes an hour after it was copied, as Android 13's own clipboard and Gboard's history. */
-    const val LIFETIME_MS = 60 * 60 * 1000L
     const val MAX_LENGTH = 10_000
     /** ClipDescription.EXTRA_IS_SENSITIVE from Android 13; password managers set the same key below it. */
     const val SENSITIVE = "android.content.extra.IS_SENSITIVE"
@@ -38,28 +38,29 @@ internal object ClipboardRules {
     fun own(extra: (String) -> Boolean) = extra(OWN)
 
     /** [text] copied at [at]: a text kept already moves to the top and keeps its pin. */
-    fun add(items: List<CopiedText>, text: String, at: Long): List<CopiedText> {
+    fun add(items: List<CopiedText>, text: String, at: Long, limit: Int = RECENT): List<CopiedText> {
         val pinned = items.any { it.text == text && it.pinned }
-        return ordered(listOf(CopiedText(text, at, pinned)) + items.filter { it.text != text })
+        val latest = maxOf(at, (items.maxOfOrNull { it.usedAt } ?: 0L) + 1)
+        return ordered(listOf(CopiedText(text, at, pinned, latest)) + items.filter { it.text != text }, limit)
     }
 
-    /** What is still kept at [now]: pinned first, then the newest. An unpinned text an hour old goes, and so does one
-     * dated after [now] by a clock set back, rather than staying for longer than an hour. */
-    fun current(items: List<CopiedText>, now: Long): List<CopiedText> =
-        ordered(items.filter { it.pinned || now - it.copiedAt in 0 until LIFETIME_MS })
+    /** Keep both groups indefinitely, subject to their size limits. */
+    fun current(items: List<CopiedText>, limit: Int = RECENT): List<CopiedText> = ordered(items, limit)
 
-    /** When the next unpinned text kept at [now] expires, or null when none will (nothing kept, or every text pinned):
-     * the keyboard sets its timer for that moment, and none at all when this is null. */
-    fun nextExpiry(items: List<CopiedText>, now: Long): Long? =
-        current(items, now).filter { !it.pinned }.minOfOrNull { it.copiedAt + LIFETIME_MS }
+    /** A successful paste refreshes recency without making the text a newly copied suggestion. */
+    fun pasted(items: List<CopiedText>, text: String, now: Long, limit: Int = RECENT): List<CopiedText> {
+        if (items.none { it.text == text }) return items
+        val latest = maxOf(now, (items.maxOfOrNull { it.usedAt } ?: 0L) + 1)
+        return ordered(items.map { if (it.text == text) it.copy(usedAt = latest) else it }, limit)
+    }
 
-    private fun ordered(items: List<CopiedText>): List<CopiedText> {
+    private fun ordered(items: List<CopiedText>, limit: Int): List<CopiedText> {
         val (pinned, recent) = items.partition { it.pinned }
-        return pinned.sortedByDescending { it.copiedAt }.take(PINNED) + recent.sortedByDescending { it.copiedAt }.take(RECENT)
+        return pinned.sortedByDescending { it.usedAt }.take(PINNED) + recent.sortedByDescending { it.usedAt }.take(limit)
     }
 
-    fun pin(items: List<CopiedText>, text: String, on: Boolean) =
-        ordered(items.map { if (it.text == text) it.copy(pinned = on) else it })
+    fun pin(items: List<CopiedText>, text: String, on: Boolean, limit: Int = RECENT) =
+        ordered(items.map { if (it.text == text) it.copy(pinned = on) else it }, limit)
     fun delete(items: List<CopiedText>, text: String) = items.filter { it.text != text }
     /** Clear: every unpinned text goes, pinned ones stay. */
     fun clear(items: List<CopiedText>) = items.filter { it.pinned }
@@ -102,18 +103,14 @@ internal object ClipboardHistory {
      * on keeps only what is copied after. */
     private var seen = 0L
 
-    /** Told after each change, so the keyboard sets its timer for the next expiry again. */
+    /** Told after each change, so the keyboard refreshes its copy suggestion. */
     @Volatile var changed: (() -> Unit)? = null
 
     private fun file(context: Context) = AtomicFile(File(context.applicationContext.noBackupFilesDir, FILE))
 
-    /** Expired texts leave the file now, not when someone next looks; returns when the next one expires, if any. */
-    @Synchronized fun purge(context: Context, now: Long = System.currentTimeMillis()): Long? =
-        ClipboardRules.nextExpiry(items(context, now), now)
-
-    @Synchronized fun items(context: Context, now: Long = System.currentTimeMillis()): List<CopiedText> {
+    @Synchronized fun items(context: Context): List<CopiedText> {
         val all = loaded ?: read(context)
-        val current = ClipboardRules.current(all, now)
+        val current = ClipboardRules.current(all, TypingPreferences(context).clipboardHistorySize)
         val changed = loaded == null && current != all || loaded != null && current != loaded
         loaded = current
         if (changed) write(context)
@@ -145,7 +142,7 @@ internal object ClipboardHistory {
         // The first item's own text only: coerceToText would open a content: address.
         val text = clip()?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
         if (!ClipboardRules.keeps(text, isText, sensitive, own, secureField, noLearning)) { write(context); return }
-        update(context, ClipboardRules.add(items, text!!, at))
+        update(context, ClipboardRules.add(items, text!!, at, TypingPreferences(context).clipboardHistorySize))
     }
 
     /** Labs › Keyboard › Offer what I just copied: the newest copy already tapped, dismissed or typed past, in memory
@@ -153,12 +150,15 @@ internal object ClipboardHistory {
     private var offered = 0L
     /** The copy the strip may offer now ([JustCopied.fresh]). */
     @Synchronized fun fresh(context: Context, now: Long = System.currentTimeMillis()): CopiedText? =
-        JustCopied.fresh(items(context, now), now, offered)
+        JustCopied.fresh(items(context), now, offered)
     /** The copy made at [copiedAt] was tapped, dismissed or typed past: it is never offered again. */
     @Synchronized fun offered(copiedAt: Long) { offered = maxOf(offered, copiedAt) }
 
+    @Synchronized fun pasted(context: Context, text: String) =
+        update(context, ClipboardRules.pasted(items(context), text, System.currentTimeMillis(), TypingPreferences(context).clipboardHistorySize))
+
     @Synchronized fun pin(context: Context, text: String, on: Boolean) =
-        update(context, ClipboardRules.pin(items(context), text, on))
+        update(context, ClipboardRules.pin(items(context), text, on, TypingPreferences(context).clipboardHistorySize))
     @Synchronized fun delete(context: Context, text: String) = update(context, ClipboardRules.delete(items(context), text))
     @Synchronized fun clearUnpinned(context: Context) = update(context, ClipboardRules.clear(items(context)))
     /** The lab turned off: every text goes, from memory and from the phone. */
@@ -169,7 +169,7 @@ internal object ClipboardHistory {
     }
 
     private fun update(context: Context, items: List<CopiedText>) {
-        loaded = ClipboardRules.current(items, System.currentTimeMillis())
+        loaded = ClipboardRules.current(items, TypingPreferences(context).clipboardHistorySize)
         write(context)
         changed?.invoke()
     }
@@ -178,12 +178,12 @@ internal object ClipboardHistory {
         val json = JSONObject(String(file(context).readFully()))
         seen = json.optLong("seen")
         val list = json.getJSONArray("items")
-        List(list.length()) { i -> list.getJSONObject(i).let { CopiedText(it.getString("text"), it.getLong("at"), it.optBoolean("pinned")) } }
+        List(list.length()) { i -> list.getJSONObject(i).let { CopiedText(it.getString("text"), it.getLong("at"), it.optBoolean("pinned"), it.optLong("usedAt", it.getLong("at"))) } }
     }.getOrDefault(emptyList())
 
     private fun write(context: Context) {
         val json = JSONObject().put("seen", seen).put("items", JSONArray().apply {
-            loaded.orEmpty().forEach { put(JSONObject().put("text", it.text).put("at", it.copiedAt).put("pinned", it.pinned)) }
+            loaded.orEmpty().forEach { put(JSONObject().put("text", it.text).put("at", it.copiedAt).put("pinned", it.pinned).put("usedAt", it.usedAt)) }
         })
         val f = file(context)
         val out = f.startWrite()

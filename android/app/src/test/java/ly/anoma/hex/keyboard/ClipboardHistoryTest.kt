@@ -3,14 +3,12 @@ package ly.anoma.hex.keyboard
 import android.content.ClipDescription
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Labs › Keyboard › Clipboard history (ClipboardHistory.kt): what is never kept, how long the rest stays, pins, the
  * limits, Clear, and that off means no listener, no read and nothing kept. */
 class ClipboardHistoryTest {
-    private val hour = ClipboardRules.LIFETIME_MS
     private fun keeps(text: String? = "a copy", isText: Boolean = true, sensitive: Boolean = false, own: Boolean = false,
                       secureField: Boolean = false, noLearning: Boolean = false) =
         ClipboardRules.keeps(text, isText, sensitive, own, secureField, noLearning)
@@ -92,33 +90,30 @@ class ClipboardHistoryTest {
 
     // How long texts stay, pins, limits and Clear.
 
-    @Test fun anUnpinnedTextGoesAnHourAfterItWasCopied() {
-        val items = listOf(CopiedText("old", 0), CopiedText("new", hour / 2))
-        assertEquals(listOf("new", "old"), ClipboardRules.current(items, hour - 1).map { it.text })
-        assertEquals(listOf("new"), ClipboardRules.current(items, hour).map { it.text })
+    @Test fun oldAndFutureCopiesStayWithoutExpiry() {
+        val items = listOf(CopiedText("old", 0), CopiedText("future", Long.MAX_VALUE))
+        assertEquals(listOf("future", "old"), ClipboardRules.current(items).map { it.text })
     }
 
-    @Test fun theTimerIsSetForTheOldestUnpinnedTextAndMovesOnOnceItIsDue() {
-        val items = listOf(CopiedText("pin", 0, pinned = true), CopiedText("new", hour / 2), CopiedText("old", hour / 4))
-        assertEquals(hour / 4 + hour, ClipboardRules.nextExpiry(items, hour / 2))
-        // At that moment "old" is due; the pin stays and the timer moves to "new".
-        assertEquals(listOf("pin", "new"), ClipboardRules.current(items, hour / 4 + hour).map { it.text })
-        assertEquals(hour / 2 + hour, ClipboardRules.nextExpiry(items, hour / 4 + hour))
+    @Test fun pastingMovesToTheTopOfItsGroupAndPreservesTheCopyTime() {
+        val items = listOf(CopiedText("pin", 1, true), CopiedText("new", 20), CopiedText("old", 10))
+        val pasted = ClipboardRules.pasted(items, "old", 30)
+        assertEquals(listOf("pin", "old", "new"), pasted.map { it.text })
+        assertEquals(10L, pasted[1].copiedAt)
+        assertEquals(30L, pasted[1].usedAt)
+        assertEquals(listOf("old", "new"), ClipboardRules.current(pasted.filterNot { it.pinned }).map { it.text })
     }
 
-    @Test fun noTimerWhileNothingUnpinnedIsKept() {
-        assertNull(ClipboardRules.nextExpiry(emptyList(), 0))
-        assertNull(ClipboardRules.nextExpiry(listOf(CopiedText("pin", 0, pinned = true)), 2 * hour))
-        assertNull(ClipboardRules.nextExpiry(listOf(CopiedText("old", 0)), hour))
+    @Test fun pastingAPinMovesItAboveOtherPinsEvenAfterAClockChange() {
+        val items = listOf(CopiedText("new pin", 20, true), CopiedText("old pin", 10, true), CopiedText("recent", 30))
+        assertEquals(listOf("old pin", "new pin", "recent"), ClipboardRules.pasted(items, "old pin", 5).map { it.text })
     }
 
-    @Test fun aPinnedTextOutlivesTheHour() {
-        val items = listOf(CopiedText("kept", 0, pinned = true), CopiedText("old", 0))
-        assertEquals(listOf("kept"), ClipboardRules.current(items, 30 * 24 * hour).map { it.text })
-    }
-
-    @Test fun aTextDatedInTheFutureByAClockSetBackGoes() {
-        assertEquals(emptyList<CopiedText>(), ClipboardRules.current(listOf(CopiedText("later", 5_000)), 1_000))
+    @Test fun pastingDoesNotRecreateADeletedCopyOrOfferAnOldCopyAgain() {
+        val items = listOf(CopiedText("old", 10))
+        assertEquals(items, ClipboardRules.pasted(items, "deleted", 30))
+        val now = JustCopied.FRESH_MS + 100
+        assertEquals(null, JustCopied.fresh(ClipboardRules.pasted(items, "old", now), now, 0))
     }
 
     @Test fun pinningAndUnpinningMoveATextBetweenTheTwoGroups() {
@@ -137,7 +132,7 @@ class ClipboardHistoryTest {
     @Test fun twentyRecentAndTwentyPinnedAreKeptPinnedFirst() {
         val recent = (1..25).map { CopiedText("r$it", it.toLong()) }
         val pinned = (1..25).map { CopiedText("p$it", it.toLong(), pinned = true) }
-        val kept = ClipboardRules.current(recent + pinned, 30)
+        val kept = ClipboardRules.current(recent + pinned)
         assertEquals((25 downTo 6).map { "p$it" } + (25 downTo 6).map { "r$it" }, kept.map { it.text })
     }
 
@@ -147,6 +142,17 @@ class ClipboardHistoryTest {
         assertEquals(20, after.size)
         assertFalse(after.any { it.text == "t1" })
         assertEquals("t21", after.first().text)
+    }
+
+    @Test fun configurableLimitKeepsMostRecentlyUsedAndPreservesPinsWhenReduced() {
+        val copies = (1..100).map { CopiedText("t$it", it.toLong()) } + CopiedText("pin", 0, true)
+        assertEquals(101, ClipboardRules.current(copies, 100).size)
+        assertEquals(51, ClipboardRules.current(copies, 50).size)
+        val pasted = ClipboardRules.pasted(copies, "t1", 101, 100)
+        val reduced = ClipboardRules.current(pasted, 20)
+        assertEquals(21, reduced.size)
+        assertEquals(listOf("pin", "t1", "t100"), reduced.take(3).map { it.text })
+        assertFalse(reduced.any { it.text == "t81" })
     }
 
     @Test fun deleteRemovesOneTextPinnedOrNot() {
