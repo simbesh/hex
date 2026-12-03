@@ -37,8 +37,11 @@ class KeyboardToolsTest {
         assertTrue(StripTool.Undo in tools(canUndo = true))
     }
 
-    @Test fun nothingShowsInAPasswordField() {
-        assertEquals(emptyList<StripTool>(), tools(secure = true))
+    @Test fun onlyPasteShowsInAPasswordFieldWithAClip() {
+        assertEquals(listOf(StripTool.Paste), tools(secure = true, history = true))
+        assertEquals(emptyList<StripTool>(), tools(secure = true, hasClip = false))
+        assertEquals(emptyList<StripTool>(), tools(secure = true, enabled = false))
+        assertEquals(emptyList<StripTool>(), tools(secure = true, busy = true))
     }
 
     @Test fun nothingShowsWhileTheStripIsBusy() {
@@ -57,13 +60,13 @@ class KeyboardToolsTest {
         KeyboardTools.tools(enabled = true, busy = true, secure = secure, emoji = emoji, canUndo = canUndo, clipboard = clipboard,
             history = history)
         assertEquals(0, asked)
-        // A password field needs only the field, not its page, the clipboard or the editor.
+        // A password field checks only the field and clip availability, never history or the editor.
         KeyboardTools.tools(enabled = true, busy = false, secure = { asked++; true }, emoji = emoji, canUndo = canUndo,
             clipboard = clipboard, history = history)
-        assertEquals(1, asked)
+        assertEquals(2, asked)
         KeyboardTools.tools(enabled = true, busy = false, secure = secure, emoji = emoji, canUndo = canUndo, clipboard = clipboard,
             history = history)
-        assertEquals(6, asked)
+        assertEquals(7, asked)
     }
 
     @Test fun anEmptyFieldKeepsItsLineForTheTools() {
@@ -100,6 +103,6 @@ class KeyboardToolsTest {
         assertEquals(listOf(StripTool.Emoji, StripTool.Paste, StripTool.Clipboard, StripTool.Settings, StripTool.Undo),
             tools(history = true))
         assertTrue(StripTool.Clipboard !in tools(history = false))
-        assertEquals(emptyList<StripTool>(), tools(history = true, secure = true))
+        assertEquals(listOf(StripTool.Paste), tools(history = true, secure = true))
     }
 }

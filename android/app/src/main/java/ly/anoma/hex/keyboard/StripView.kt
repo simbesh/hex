@@ -421,7 +421,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure
         val pinned = swap && toolsPinned
         val show = line && !pinned
-        val busy = !idle || choosing || show || chips || undo || noted || hint != holdHint
+        // The password hint disables dictation, but still leaves room for explicit Paste.
+        val passwordHint = ime.engine.secure && hint == context.getString(R.string.keyboard_hint_password)
+        val busy = !idle || choosing || show || chips || undo || noted || (hint != holdHint && !passwordHint)
         // Suggestions taking the line (typing started) use up the copy it offered, as a tap or its ✕ does.
         if (show) copy?.let { ClipboardHistory.offered(it.copiedAt) }
         val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
@@ -467,6 +469,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         toolsRow.visibility = if (tools.isNotEmpty()) VISIBLE else GONE
         toolEmoji.visibility = if (StripTool.Emoji in tools) VISIBLE else GONE
         toolPaste.visibility = if (StripTool.Paste in tools) VISIBLE else GONE
+        toolSettings.visibility = if (StripTool.Settings in tools) VISIBLE else GONE
         toolClipboard.visibility = if (StripTool.Clipboard in tools) VISIBLE else GONE
         toolUndo.visibility = if (StripTool.Undo in tools) VISIBLE else GONE
         statusText.visibility = if (idle && !show && !chips && (!undo || spoken) && !noted && tools.isEmpty() && fresh == null) VISIBLE else GONE
