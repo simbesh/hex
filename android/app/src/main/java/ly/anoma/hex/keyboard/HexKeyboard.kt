@@ -448,7 +448,7 @@ class HexKeyboard : InputMethodService() {
 
     /** The strip's Paste tool: the editor's own paste, so Hex never reads the clipboard itself. */
     internal fun pasteClipboard() {
-        if (!engine.secure && currentInputConnection?.performContextMenuAction(android.R.id.paste) == true) engine.pasted()
+        if (currentInputConnection?.performContextMenuAction(android.R.id.paste) == true) engine.pasted()
     }
     /** The strip's Settings tool: Hex opens on its Keyboard page, not Home. */
     internal fun openKeyboardSettings() = startActivity(Intent(this, MainActivity::class.java)
