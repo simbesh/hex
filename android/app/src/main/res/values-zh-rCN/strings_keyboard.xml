@@ -84,7 +84,7 @@
     <string name="keyboard_menu_clipboard">剪贴板</string>
     <string name="keyboard_paste_copied">粘贴“%1$s”</string>
     <string name="keyboard_menu_volume">音量</string>
-    <string name="keyboard_clipboard_empty">你复制的文字会在这里显示一小时</string>
+    <string name="keyboard_clipboard_empty">你复制的文字会显示在这里</string>
     <string name="keyboard_clipboard_hint">点按即可粘贴，长按可固定或删除</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="other">要清除 %d 条复制的文字吗？已固定的会保留。</item>

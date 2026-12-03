@@ -46,6 +46,7 @@ import ly.anoma.hex.keyboard.KeyColor
 import ly.anoma.hex.keyboard.ClipboardHistory
 import ly.anoma.hex.keyboard.hexClip
 import ly.anoma.hex.keyboard.VoiceOnly
+import ly.anoma.hex.keyboard.ClipboardRules
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.KeyboardHeight
 import ly.anoma.hex.speech.*
@@ -67,9 +68,9 @@ private enum class Page(val title: Int) {
     Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
-    HoldDelays(R.string.hold_delay), Sounds(R.string.dictation_sound);
+    ClipboardSizes(R.string.clipboard_history_size), HoldDelays(R.string.hold_delay), Sounds(R.string.dictation_sound);
     val parent get() = when (this) {
-        Diagnostics, KeyColors, HoldDelays, Sounds -> Labs
+        Diagnostics, KeyColors, ClipboardSizes, HoldDelays, Sounds -> Labs
         Language, Styles, Replacements, WordsFile -> Dictation
         Layout, Height -> Keyboard
         Policy, Licences -> Privacy
@@ -179,6 +180,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val emojiSearch = remember(revision) { typing.emojiSearch }
     val keyboardTools = remember(revision) { typing.keyboardTools }
     val toolsBetweenWords = remember(revision) { typing.toolsBetweenWords }
+    val clipboardHistorySize = remember(revision) { typing.clipboardHistorySize }
     val clipboardHistory = remember(revision) { typing.clipboardHistory }
     val offerCopied = remember(revision) { typing.offerCopied }
     val smartQuotes = remember(revision) { typing.smartQuotes }
@@ -712,6 +714,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     if (it) ClipboardHistory.begin(context) else ClipboardHistory.deleteAll(context)
                                 }
                                 Rule()
+                                if (clipboardHistory) {
+                                    Entry(stringResource(R.string.clipboard_history_size),
+                                        stringResource(R.string.clipboard_history_size_detail),
+                                        value = clipboardHistorySize.toString(), action = { open(Page.ClipboardSizes) })
+                                    Rule()
+                                }
                                 // Labs › Keyboard › Offer what I just copied: reads only what Clipboard history keeps.
                                 Toggle(stringResource(R.string.offer_copied), stringResource(R.string.offer_copied_detail),
                                     offerCopied, noteLines = Int.MAX_VALUE) { typing.offerCopied = it }
@@ -777,6 +785,16 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         KeyColor.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
                             Entry(stringResource(it.label), value = if (it == keyColor) "✓" else "", action = { typing.keyColor = it; open(Page.Labs) })
+                        }
+                    }
+                    Page.ClipboardSizes -> Card {
+                        ClipboardRules.SIZES.forEachIndexed { i, size ->
+                            if (i != 0) Rule()
+                            Entry(size.toString(), value = if (size == clipboardHistorySize) "✓" else "", action = {
+                                typing.clipboardHistorySize = size
+                                ClipboardHistory.items(context)
+                                open(Page.Labs)
+                            })
                         }
                     }
                     Page.HoldDelays -> Card {

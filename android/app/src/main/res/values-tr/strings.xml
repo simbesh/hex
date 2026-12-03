@@ -130,7 +130,7 @@
     <string name="settings_privacy_lab_touch">Her tuşa dokunduğunuz yerin ortalaması. Labs\'taki “Hex\'in öğrendiklerini sil” bunu kaldırır.</string>
     <string name="settings_privacy_lab_fast_taps">Hızlı dokunuşların ne kadar esnek okunacağını belirten tek bir sayı; geri aldığınız otomatik düzeltmelerden ve seçtiğiniz düzeltmelerden ayarlanır. Kapatmak veya Labs\'taki “Hex\'in öğrendiklerini sil” onu sıfırlar.</string>
     <string name="settings_privacy_lab_model">Yalnızca son diktelerinizin yazıya dökülme süresinin konuşma sürenize oranı ve birkaç sayım; asla kelimeler veya ses değil. Kapatmak bunları siler.</string>
-    <string name="settings_privacy_lab_clipboard">Kopyaladıklarınızı okur ve son 20 metni, sabitlemediğiniz sürece her birini bir saat tutar; bir uygulamanın hassas olarak işaretlediği metinleri ve bir parola alanı açıkken kopyalanan her şeyi atlar. Kapatmak bunları siler.</string>
+    <string name="settings_privacy_lab_clipboard">Kopyaladıklarınızı bu telefonda süre sınırı olmadan, geçmiş boyutu ve 20 sabitlenmiş metin sınırına kadar saklar. Hassas metinleri ve parola alanı açıkken yapılan kopyaları atlar. Kapatmak her şeyi siler.</string>
     <string name="settings_privacy_lab_words">İçe aktarmayı seçtiğiniz bir dosyadaki kelimeler. Kapatmak önerileri durdurur; “İçe aktarılan kelimeleri kaldır” bunları siler.</string>
     <string name="settings_privacy_lab_learned">Yazdığınız gibi bıraktığınız kelimeler; diğer klavyelerin de okuyabildiği Android\'in kişisel sözlüğüne eklenir. Onları oradan kaldırın veya Hex bir kelime eklediğinde gösterdiği satıra dokunun; Hex\'i kaldırmak bunları silmez.</string>
     <string name="settings_privacy_feedback">Geri bildirim telefondan yalnızca “Geri bildirim gönder” bölümünde Gönder\'e dokunduğunuzda çıkar: o zaman mesajınız, tuttuğunuz resimler, eklediyseniz e-posta adresiniz ve Hex ile bu telefon hakkındaki ayrıntılar Anomaly\'nin geri bildirim gelen kutusuna (Bellhop) gider. Dikteleriniz, kayıtlarınız, kelime listeniz ve düzeltmeleriniz asla dahil edilmez.</string>
@@ -254,7 +254,7 @@
     <string name="adaptive_touch_reset_confirm">Dokunma öğrenimi sıfırlansın mı?</string>
     <string name="adaptive_touch_reset_action">Sıfırla</string>
     <string name="clipboard_history">Pano geçmişi</string>
-    <string name="clipboard_history_detail">Kopyaladıklarınızı okur ve son 20 metni bu telefonda, sabitlemediğiniz sürece her birini bir saat tutar. Bir uygulamanın hassas olarak işaretlediği metinleri atlar. Kapatmak bunları siler.</string>
+    <string name="clipboard_history_detail">Kopyalanan metinleri bu telefonda süre sınırı olmadan, geçmiş boyutu ve 20 sabitlenmiş metin sınırına kadar saklar. Hassas metinleri atlar. Kapatmak her şeyi siler.</string>
     <string name="offer_copied">Az önce kopyaladığımı öner</string>
     <string name="offer_copied_detail">Pano geçmişi ve Klavye araçları açıkken, son 2 dakikada kopyalanan metin boş bir alanda şeritte bir kez görünür. Yazmak için dokunun, gizlemek için ✕.</string>
     <string name="password_manager_suggestions">Parola yöneticisi önerileri</string>
@@ -407,4 +407,6 @@
     <string name="quick_hint">Konuşun, sonra Dikteyi bitir\'e dokunun</string>
     <string name="quick_copied">Kopyalandı. Yazdığınız yere yapıştırın.</string>
     <string name="quick_close">Kapat</string>
+    <string name="clipboard_history_size">Geçmiş boyutu</string>
+    <string name="clipboard_history_size_detail">Sabitlenmemiş metin sınırı: 20, 50 veya 100. Azaltmak, en uzun süredir kopyalanmamış veya yapıştırılmamış metinleri siler. Sabitlenmiş metinler başta kalır.</string>
 </resources>

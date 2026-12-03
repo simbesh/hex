@@ -2,6 +2,7 @@ package ly.anoma.hex.typing
 
 import android.content.Context
 import java.security.MessageDigest
+import ly.anoma.hex.keyboard.ClipboardRules
 import ly.anoma.hex.keyboard.HeldDeleteWords
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.KeyClick
@@ -167,6 +168,11 @@ internal class TypingPreferences(context: Context) {
     var clipboardHistory: Boolean
         get() = prefs.getBoolean(CLIPBOARD_HISTORY, false)
         set(value) { prefs.edit().putBoolean(CLIPBOARD_HISTORY, value).apply() }
+    var clipboardHistorySize: Int
+        get() = prefs.getInt(CLIPBOARD_HISTORY_SIZE, ClipboardRules.RECENT)
+            .takeIf { it in ClipboardRules.SIZES } ?: ClipboardRules.RECENT
+        set(value) { prefs.edit().putInt(CLIPBOARD_HISTORY_SIZE,
+            value.takeIf { it in ClipboardRules.SIZES } ?: ClipboardRules.RECENT).apply() }
     /** Labs › Keyboard › Offer what I just copied: with Clipboard history and Keyboard tools on, the text copied in the
      * last 2 minutes shows once as a chip in the tools' place ([ly.anoma.hex.keyboard.JustCopied], #3188). Off by default. */
     var offerCopied: Boolean
@@ -276,6 +282,7 @@ internal class TypingPreferences(context: Context) {
         /** How many imported words are kept, saved with them. */
         const val IMPORTED_WORDS_COUNT = "importedWordsCount"
         const val PASSWORD_MANAGER_SUGGESTIONS = "passwordManagerSuggestions"
+        const val CLIPBOARD_HISTORY_SIZE = "clipboardHistorySize"
         const val CLIPBOARD_HISTORY = "clipboardHistory"
         const val OFFER_COPIED = "offerCopied"
         const val VOICE_ONLY = "voiceOnly"
