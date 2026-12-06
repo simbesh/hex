@@ -42,7 +42,10 @@ public final class NativeCheck {
                 ys[index] = a.getY()+(b.getY()-a.getY())*j/10;
             }
         }
-        System.out.println("Swipe fixture");
+        System.out.println("Swipe fixture with previews");
+        for (int count = 5; count < xs.length; count += 5) {
+            System.out.println("Preview " + count + ": " + engine.swipe("", xs, ys, null, count, grid, false));
+        }
         List<String> swipe = engine.swipe("", xs, ys, null, xs.length, grid, false);
         if (swipe.isEmpty() || !swipe.get(0).equals("hello")) throw new AssertionError("Swipe: " + swipe);
         for (int i = 0; i < 100; i++) {
@@ -50,6 +53,6 @@ public final class NativeCheck {
             if (!engine.words(fixture[0], "", Collections.emptyList(), grid, false).getWords().get(0).equals(fixture[1]))
                 throw new AssertionError("Repeated context changed");
         }
-        System.out.println("PASS: full context, native tap correction, native swipe; 106 requests in " + (System.nanoTime()-start)/1000000 + " ms");
+        System.out.println("PASS: full context, native tap correction, native swipe; preview regression in " + (System.nanoTime()-start)/1000000 + " ms");
     }
 }
