@@ -43,7 +43,12 @@ The integration loads no user-history model, disables native learning and tracin
 and points native persistence/crash storage at `/dev/null`. It makes no network
 requests. Existing password and unsupported-language gates remain in force.
 Hex's personal dictionary and suggestion filtering remain outside the native
-engine. This does not import Gboard's learned history, account personalization,
+engine. **Settings → Keyboard → Suggest swear words** also controls Gboard's
+native `block_offensive_words` preference (runtime protobuf field 4, inverted).
+It applies to tap suggestions and swipe decoding; turning it off restores both
+native and Hex filtering. It permits predictions rather than forcing a word to
+rank first: the synthetic `shit` swipe succeeds, while `fuck` may still rank as
+`duck`. This does not import Gboard's learned history, account personalization,
 UI, or subsequently downloaded language packs.
 
 ## Pinned inputs
@@ -75,6 +80,10 @@ Validated on 2026-12-06:
   installed-Gboard import, native loading inside Android's application sandbox,
   private service binding, prediction over Binder, and six repeated swipe gestures
   with previews at 1× and 3× coordinate scales and uptime-based timestamps.
+  Swear-word regression checks toggle `shi` → `shit` suggestions off/on/off and
+  verify `shit` swipes are allowed only when enabled, at both coordinate scales.
+  These passed through the private service on the physical phone; one initial
+  tap query returned empty under the client's bounded wait, then rerun passed.
   Client/service shutdown and reopening passed on rerun; one immediate reopen
   exceeded the fixture's five-second readiness window.
   The temporary test application was then uninstalled.
