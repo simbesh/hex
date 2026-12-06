@@ -11,4 +11,9 @@
     <string name="prediction_unavailable">Gboard kullanılamıyor. Labs → Klavye → Yazma motoru bölümünden Hex seçin veya desteklenen Gboard APK dosyasını içe aktarın.</string>
     <string name="prediction_installed">Yüklü Gboard uygulamasından içe aktar</string>
     <string name="prediction_choose_apk">APK dosyası seç</string>
+    <string name="prediction_clear_learning">Gboard öğrenimini temizle</string>
+    <string name="prediction_learning_detail">Gboard; öneriler, kaydırarak yazma ve sonraki kelime tahminleri için kelimeleri ve kısa kelime dizilerini cihazda öğrenir.</string>
+    <string name="prediction_clear_learning_detail">Hex’in Gboard motorunun öğrendiği kelimeler ve kullanım verileri silinsin mi? Android kişisel sözlüğünüz ve içe aktarılan Gboard modeli korunur.</string>
+    <string name="prediction_learning_cleared">Gboard öğrenimi temizlendi.</string>
+    <string name="prediction_learning_clear_failed">Öğrenim temizlenemedi. Tekrar deneyin.</string>
 </resources>

@@ -7,12 +7,12 @@ import ly.anoma.hex.typing.GboardWire.Companion.encode
 import ly.anoma.hex.typing.GboardWire.Companion.read
 
 /** Lives only in the decoder service process. Each query has its own synthetic editor session. */
-internal class GboardNative(private val directory: File) {
+internal class GboardNative @JvmOverloads constructor(private val directory: File, private val personal: GboardPersonalModel? = null) {
     private var version = 1
     init {
         require(GboardModelFile.verified(directory))
         System.load(File(directory, "decoder.so").absolutePath)
-        // Disable native tracing and crash files; no application text is written to disk.
+        // Disable native tracing and crash files. Only the explicit personal models persist words.
         JniUtil.init("/dev/null".toByteArray(), false, false)
     }
 
@@ -38,6 +38,7 @@ internal class GboardNative(private val directory: File) {
             }))
             Decoder.beginSessionNative(byteArrayOf())
         }
+        personal?.load()
         Decoder.setKeyboardLayoutNative(encode { message(1) {
             float(1, grid.pitchX); float(2, grid.pitchY)
             float(3, grid.centres.values.maxOf { it.x } + grid.pitchX / 2)
@@ -53,7 +54,7 @@ internal class GboardNative(private val directory: File) {
             }
         } })
         Decoder.setRuntimeParamsNative(encode { message(1) {
-            flag(1, true); flag(2, false) // No learning or user-history model.
+            flag(1, true); flag(2, false) // Queries never learn; only confirmed-word updates write personal history.
             flag(4, !swears) // Native block_offensive_words preference.
             flag(6, true); number(7, 1)
             number(16, 120); number(17, 15); number(18, 40); number(19, 2)

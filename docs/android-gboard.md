@@ -39,11 +39,34 @@ its decoder. The service exits its dedicated process when unbound. A missing,
 damaged, slow or crashed decoder leaves literal typing available and reports that
 Gboard is unavailable; it does not silently substitute Hex predictions.
 
-The integration loads no user-history model, disables native learning and tracing,
-and points native persistence/crash storage at `/dev/null`. It makes no network
-requests. Existing password and unsupported-language gates remain in force.
-Hex's personal dictionary and suggestion filtering remain outside the native
-engine. **Settings → Keyboard → Suggest swear words** also controls Gboard's
+With Gboard selected, completed typed words and confirmed suggestion/swipe choices
+update Gboard's native dynamic user-history model. It stores word frequencies and
+up to two preceding words in `noBackupFilesDir/gboard-learning`, then reloads this
+model alongside the bundled model after each synthetic query reset. Native
+prediction queries and previews never learn; Hex sends explicit committed-word
+updates through Gboard's `DynamicLm` API. This is the pinned decoder's native
+personal model, not a copy of the installed Gboard app's private history or its
+entire application learning pipeline.
+
+Learned words affect tap completions, swipes and next-word predictions; repeated
+use strengthens them. Android personal-dictionary words (including Hex's explicit
+learned words) are also synchronized into a native personal-dictionary model for
+swipes, while Hex retains its existing shortcut behavior. At most 10,000 personal
+entries are synchronized. History is pruned periodically with a 90-day cutoff;
+new learning pauses if the history file exceeds 8 MiB, preserving existing data.
+
+Passwords, email/URL/terminal fields, unsupported-language stand-ins and editors
+requesting no personalized learning never generate history updates. Dictation,
+paste and mere previews do not teach this model. Native tracing and crash files
+remain disabled; general native persistence stays at `/dev/null`. No network
+requests or text logs are introduced.
+
+**Labs → Keyboard → Clear Gboard learning** clears native word/context history;
+it preserves Android's personal dictionary and the imported model. A generation
+counter rejects learning queued before the clear. Turning the typing engine back
+to Hex stops Gboard learning without deleting its saved history.
+
+**Settings → Keyboard → Suggest swear words** also controls Gboard's
 native `block_offensive_words` preference (runtime protobuf field 4, inverted).
 It applies to tap suggestions and swipe decoding; turning it off restores both
 native and Hex filtering. It permits predictions rather than forcing a word to
@@ -67,7 +90,7 @@ the native fixtures, checking the protocol, and validating the new version.
 
 Validated on 2026-12-06:
 
-- `:app:testDebugUnitTest :app:assembleDebug`: 502 tests initially; 536 tests after stacking on the upstream refresh, zero failures.
+- `:app:testDebugUnitTest :app:assembleDebug`: 502 tests initially; 536 tests after stacking on the upstream refresh; 540 tests with persistent learning, zero failures.
 - `NativeCheck.java`, using the built Hex APK on a physical ARM64 phone: original
   APK import, native `tge` → `the` correction, a synthetic `hello` swipe, and
   100 repeated context queries. The swipe regression sends eight growing previews
@@ -78,10 +101,15 @@ Validated on 2026-12-06:
   last word with different earlier context.
 - `IpcCheck.java`, in a separate temporary test package on the physical phone:
   installed-Gboard import, native loading inside Android's application sandbox,
-  private service binding, prediction over Binder, and six repeated swipe gestures
+  private service binding, prediction over Binder, and eight swipe gestures
   with previews at 1× and 3× coordinate scales and uptime-based timestamps.
   Swear-word regression checks toggle `shi` → `shit` suggestions off/on/off and
   verify `shit` swipes are allowed only when enabled, at both coordinate scales.
+  Persistent-learning checks teach `zorvex` after `hello`, verify native prefix
+  completion, next-word ranking and swiping, then reopen the service and verify
+  those results again. A personal-dictionary `xelvix` swipe also succeeds. Clearing
+  history removes the learned next-word prediction. JVM engine tests exercise
+  actual typed-word commits, confirmed swipe alternatives, and private-field gates.
   These passed through the private service on the physical phone; one initial
   tap query returned empty under the client's bounded wait, then rerun passed.
   Client/service shutdown and reopening passed on rerun; one immediate reopen

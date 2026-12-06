@@ -11,4 +11,9 @@
     <string name="prediction_unavailable">Gboard is unavailable. Select Hex in Labs → Keyboard → Typing engine, or import the supported Gboard APK.</string>
     <string name="prediction_installed">Import installed Gboard</string>
     <string name="prediction_choose_apk">Choose an APK file</string>
+    <string name="prediction_clear_learning">Clear Gboard learning</string>
+    <string name="prediction_learning_detail">Gboard learns words and short word sequences locally for suggestions, swipe typing and next-word predictions.</string>
+    <string name="prediction_clear_learning_detail">Delete the words and usage learned by Hex’s Gboard engine? Your Android personal dictionary and imported Gboard model will remain.</string>
+    <string name="prediction_learning_cleared">Gboard learning cleared.</string>
+    <string name="prediction_learning_clear_failed">Could not clear learning. Try again.</string>
 </resources>

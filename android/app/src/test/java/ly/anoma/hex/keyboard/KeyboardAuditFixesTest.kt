@@ -181,6 +181,7 @@ class KeyboardAuditFixesTest {
         selEnd: Int = initial.length,
         var lang: Spoken = Spoken.English,
         val adaptive: AdaptiveTouch? = null,
+        val backend: ly.anoma.hex.typing.TypingBackend? = null,
     ) {
         val prefs = TypingPreferences(MemoryPrefs())
         val editor = FakeEditor(initial, selStart, selEnd)
@@ -192,7 +193,7 @@ class KeyboardAuditFixesTest {
             feedback = prefs,
             layoutLanguage = { lang },
             typingLanguage = { lang.layoutCode },
-            loadDecoder = { SpatialDecoder(model(it)) },
+            loadDecoder = { SpatialDecoder(model(it), backend) },
             clock = { now },
             main = null,
             adaptiveTouch = { adaptive },
@@ -216,6 +217,50 @@ class KeyboardAuditFixesTest {
                 now += 80
             }
         }
+    }
+
+    private class LearningBackend : ly.anoma.hex.typing.TypingBackend {
+        val learned = mutableListOf<Pair<String, String>>()
+        override fun learn(word: String, before: String) { learned += word to before }
+        override fun words(before: String, token: String, taps: List<ly.anoma.hex.typing.TypingBackend.Tap>, grid: KeyGrid?, swears: Boolean) =
+            ly.anoma.hex.typing.TypingBackend.Result()
+        override fun swipe(before: String, xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, grid: KeyGrid, swears: Boolean) = emptyList<String>()
+    }
+
+    @Test fun gboardLearnsOnlyCommittedWordsAndDoesNotLearnPrivateFields() {
+        val backend = LearningBackend()
+        val h = Harness(backend = backend)
+        h.tap("zorvex")
+        assertTrue(backend.learned.isEmpty()) // Suggestions and previews do not teach.
+        h.engine.space()
+        assertEquals(listOf("zorvex" to ""), backend.learned)
+        h.tap("xelvix"); h.engine.type(".")
+        assertEquals("xelvix" to "zorvex", backend.learned.last())
+        val count = backend.learned.size
+        h.engine.startInput(EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            initialSelStart = h.editor.text.length; initialSelEnd = h.editor.text.length
+        })
+        h.engine.configureTyping()
+        h.tap("privateword"); h.engine.space()
+        assertEquals(count, backend.learned.size)
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_URI, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)) {
+            val privateBackend = LearningBackend(); val field = Harness(backend = privateBackend)
+            field.engine.startInput(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or variation; initialSelStart = 0; initialSelEnd = 0 })
+            field.engine.configureTyping()
+            field.tap("privateword"); field.engine.space()
+            assertTrue(privateBackend.learned.isEmpty())
+        }
+    }
+
+    @Test fun gboardLearnsConfirmedSwipeAlternativeRatherThanPreviewOrRejectedWord() {
+        val backend = LearningBackend(); val h = Harness(backend = backend)
+        h.engine.beginSwipe(); h.engine.swipePreview(listOf("wrong")); h.engine.endSwipe(listOf("wrong", "zorvex"))
+        assertTrue(backend.learned.isEmpty())
+        h.engine.pickSuggestion("Zorvex")
+        h.engine.space()
+        assertEquals(listOf("zorvex" to ""), backend.learned)
     }
 
     @Test fun optimisticSelectionCollapseFixesDoubleDeleteAndAutocorrectBeforeHostEcho() {

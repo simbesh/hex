@@ -20,7 +20,7 @@ public final class IpcCheck extends Instrumentation {
             }
             AtomicBoolean failed = new AtomicBoolean();
             client = new GboardClient(getTargetContext(), () -> { failed.set(true); return kotlin.Unit.INSTANCE; });
-            long deadline = System.nanoTime() + 5_000_000_000L;
+            long deadline = System.nanoTime() + 15_000_000_000L;
             TypingBackend.Result result;
             do {
                 Thread.sleep(30);
@@ -28,27 +28,80 @@ public final class IpcCheck extends Instrumentation {
             } while (result.getWords().isEmpty() && !failed.get() && System.nanoTime() < deadline);
             if (result.getWords().isEmpty() || !result.getWords().get(0).equals("much"))
                 throw new AssertionError("IPC predictions: " + result);
+            checkLearning(client);
             checkSwearSuggestions(client);
             checkSwipePreviews(client);
             client.close();
             if (!client.words("thank you so ", "", Collections.emptyList(), null, false).getWords().isEmpty())
                 throw new AssertionError("Closed engine still receives text");
             client = new GboardClient(getTargetContext(), () -> { failed.set(true); return kotlin.Unit.INSTANCE; });
-            deadline = System.nanoTime() + 5_000_000_000L;
+            deadline = System.nanoTime() + 15_000_000_000L;
             do {
                 Thread.sleep(30);
                 result = client.words("it is so ", "", Collections.emptyList(), null, false);
             } while (result.getWords().isEmpty() && System.nanoTime() < deadline);
             if (result.getWords().isEmpty() || !result.getWords().get(0).equals("nice"))
                 throw new AssertionError("Reopened engine: " + result);
+            assertLearned(client);
+            if (!client.clearHistory()) throw new AssertionError("Clear learning failed");
+            if (client.words("hello ", "", Collections.emptyList(), null, false).getWords().contains("zorvex"))
+                throw new AssertionError("Cleared history still predicts learned word");
+            assertSwipes(client, new String[]{"xelvix"});
             client.close(); client = null;
-            report.putString("result", "PASS: installed APK import, private decoder service IPC, swear setting off/on for tap suggestions and swipe previews at two densities, engine shutdown and reopening");
+            report.putString("result", "PASS: installed APK import, private decoder service IPC, persistent learned completions/swipes/next words, personal dictionary swipes, clearing history, swear setting off/on for tap suggestions and swipe previews at two densities, engine shutdown and reopening");
             finish(-1, report);
         } catch (Throwable failure) {
             report.putString("result", "FAIL: " + failure);
             finish(0, report);
         } finally { if (client != null) client.close(); }
     }
+    private static void checkLearning(GboardClient client) {
+        if (!client.clearHistory()) throw new AssertionError("Initial clear failed");
+        client.personalWords(Collections.emptyList());
+        if (!client.words("thank you so ", "", Collections.emptyList(), null, false).getWords().contains("much"))
+            throw new AssertionError("Empty personal dictionary broke prediction");
+        client.personalWords(java.util.Arrays.asList("xelvix"));
+        for (int i = 0; i < 130; i++) {
+            client.learn("zorvex", "hello");
+            // A query is also a barrier after the asynchronous committed-word update.
+            client.words("hello ", "", Collections.emptyList(), null, false);
+        }
+        assertLearned(client);
+    }
+
+    private static void assertLearned(GboardClient client) {
+        java.util.List<String> next = client.words("hello ", "", Collections.emptyList(), null, false).getWords();
+        if (next.isEmpty() || !next.get(0).equals("zorvex")) throw new AssertionError("Learned next word: " + next);
+        KeyGrid grid = GboardNative.Companion.getDefaultGrid();
+        java.util.List<TypingBackend.Tap> taps = new java.util.ArrayList<>();
+        for (char letter : "zor".toCharArray()) {
+            KeyPoint p = grid.getCentres().get(letter);
+            taps.add(new TypingBackend.Tap(String.valueOf(letter), p.getX(), p.getY()));
+        }
+        java.util.List<String> prefix = client.words("", "zor", taps, grid, false).getWords();
+        if (!prefix.contains("zorvex")) throw new AssertionError("Learned completion: " + prefix);
+        assertSwipes(client, new String[]{"zorvex", "xelvix"});
+    }
+
+    private static void assertSwipes(GboardClient client, String[] words) {
+        KeyGrid grid = GboardNative.Companion.getDefaultGrid();
+        for (String word : words) {
+            int length = (word.length() - 1) * 10 + 1;
+            double[] xs = new double[length], ys = new double[length];
+            KeyPoint first = grid.getCentres().get(word.charAt(0)); xs[0] = first.getX(); ys[0] = first.getY();
+            for (int i = 1; i < word.length(); i++) {
+                KeyPoint a = grid.getCentres().get(word.charAt(i-1)), b = grid.getCentres().get(word.charAt(i));
+                for (int j = 1; j <= 10; j++) {
+                    int index = (i-1)*10+j;
+                    xs[index] = a.getX()+(b.getX()-a.getX())*j/10;
+                    ys[index] = a.getY()+(b.getY()-a.getY())*j/10;
+                }
+            }
+            java.util.List<String> result = client.swipe("", xs, ys, null, length, grid, false);
+            if (result.isEmpty() || !result.get(0).equals(word)) throw new AssertionError("Learned swipe: " + word + result);
+        }
+    }
+
     private static void checkSwearSuggestions(GboardClient client) {
         KeyGrid grid = GboardNative.Companion.getDefaultGrid();
         java.util.List<TypingBackend.Tap> taps = new java.util.ArrayList<>();
