@@ -28,6 +28,7 @@ public final class IpcCheck extends Instrumentation {
             } while (result.getWords().isEmpty() && !failed.get() && System.nanoTime() < deadline);
             if (result.getWords().isEmpty() || !result.getWords().get(0).equals("much"))
                 throw new AssertionError("IPC predictions: " + result);
+            checkSwipePreviews(client);
             client.close();
             if (!client.words("thank you so ", "", Collections.emptyList(), null, false).getWords().isEmpty())
                 throw new AssertionError("Closed engine still receives text");
@@ -40,11 +41,42 @@ public final class IpcCheck extends Instrumentation {
             if (result.getWords().isEmpty() || !result.getWords().get(0).equals("nice"))
                 throw new AssertionError("Reopened engine: " + result);
             client.close(); client = null;
-            report.putString("result", "PASS: installed APK import, private decoder service IPC, engine shutdown and reopening");
+            report.putString("result", "PASS: installed APK import, private decoder service IPC, repeated swipe previews at two densities, engine shutdown and reopening");
             finish(-1, report);
         } catch (Throwable failure) {
             report.putString("result", "FAIL: " + failure);
             finish(0, report);
         } finally { if (client != null) client.close(); }
     }
+    private static void checkSwipePreviews(GboardClient client) {
+        KeyGrid base = GboardNative.Companion.getDefaultGrid();
+        for (double scale : new double[]{1.0, 3.0}) {
+            java.util.Map<Character, KeyPoint> centres = new java.util.LinkedHashMap<>();
+            for (java.util.Map.Entry<Character, KeyPoint> key : base.getCentres().entrySet())
+                centres.put(key.getKey(), new KeyPoint(key.getValue().getX() * scale, key.getValue().getY() * scale));
+            KeyGrid grid = new KeyGrid(centres, 40 * scale, 56 * scale,
+                new KeyRect(80 * scale, 168 * scale, 320 * scale, 224 * scale));
+            for (int repeat = 0; repeat < 3; repeat++) {
+                String word = "hello";
+                double[] xs = new double[41], ys = new double[41], times = new double[41];
+                KeyPoint first = centres.get('h'); xs[0] = first.getX(); ys[0] = first.getY();
+                times[0] = 12000;
+                for (int i = 1; i < word.length(); i++) {
+                    KeyPoint a = centres.get(word.charAt(i-1)), b = centres.get(word.charAt(i));
+                    for (int j = 1; j <= 10; j++) {
+                        int index = (i-1)*10+j;
+                        xs[index] = a.getX()+(b.getX()-a.getX())*j/10;
+                        ys[index] = a.getY()+(b.getY()-a.getY())*j/10;
+                        times[index] = 12000 + index * .016;
+                    }
+                }
+                for (int count = 5; count < xs.length; count += 5)
+                    client.swipe("", xs, ys, times, count, grid, false);
+                java.util.List<String> result = client.swipe("", xs, ys, times, xs.length, grid, false);
+                if (result.isEmpty() || !result.get(0).equals("hello"))
+                    throw new AssertionError("Swipe after previews at scale " + scale + ": " + result);
+            }
+        }
+    }
+
 }

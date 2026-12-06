@@ -8,7 +8,6 @@ import ly.anoma.hex.typing.GboardWire.Companion.read
 
 /** Lives only in the decoder service process. Each query has its own synthetic editor session. */
 internal class GboardNative(private val directory: File) {
-    private var initialized = false
     private var version = 1
     init {
         require(GboardModelFile.verified(directory))
@@ -18,7 +17,10 @@ internal class GboardNative(private val directory: File) {
     }
 
     private fun start(before: String, token: String, grid: KeyGrid, swears: Boolean) {
-        if (!initialized) {
+        // The native gesture decoder retains its previous trace even after ending a
+        // session or aborting composition. Reset it before replaying a full query.
+        version = 1
+        run {
             Decoder.createOrResetDecoderNative(encode {
                 message(1) {
                     message(1) {
@@ -34,7 +36,6 @@ internal class GboardNative(private val directory: File) {
             check(Decoder.loadLanguageModelNative(encode {
                 message(1) { number(1, 1); text(4, File(directory, "english.dict").absolutePath); text(7, "en"); text(8, "US") }
             }))
-            initialized = true
             Decoder.beginSessionNative(byteArrayOf())
         }
         Decoder.setKeyboardLayoutNative(encode { message(1) {

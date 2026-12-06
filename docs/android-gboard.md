@@ -30,7 +30,10 @@ the candidate list contains alternatives. Explicitly restored words and personal
 shortcuts preserve Hex's existing behavior.
 
 The native library runs in a private, non-exported `:gboard` service process.
-Requests are serialized; the client queue and wait are bounded. Deselecting the
+Requests are serialized; the client queue and wait are bounded. Each query resets
+the native decoder and reloads the pinned model before replaying its complete
+token or gesture. Ending a native session or aborting composition alone does not
+clear retained gesture history; reusing it caused preview fragments to accumulate. Deselecting the
 engine cancels gestures and pending suggestions, closes its client, and discards
 its decoder. The service exits its dedicated process when unbound. A missing,
 damaged, slow or crashed decoder leaves literal typing available and reports that
@@ -62,13 +65,18 @@ Validated on 2026-12-06:
 - `:app:testDebugUnitTest :app:assembleDebug`: 502 tests initially; 536 tests after stacking on the upstream refresh, zero failures.
 - `NativeCheck.java`, using the built Hex APK on a physical ARM64 phone: original
   APK import, native `tge` → `the` correction, a synthetic `hello` swipe, and
-  100 repeated context queries. All 106 decode requests passed.
+  100 repeated context queries. The swipe regression sends eight growing previews
+  before the final gesture; it reproduced accumulated gibberish before the reset
+  and produces `hello` afterwards. This run took approximately 2.3 seconds.
 - Context fixtures distinguish `thank you so ` → `much` from `it is so ` → `nice`,
   and `I am going to ` → `be` from `would you like to ` → `go`. These use the same
   last word with different earlier context.
 - `IpcCheck.java`, in a separate temporary test package on the physical phone:
   installed-Gboard import, native loading inside Android's application sandbox,
-  private service binding, prediction over Binder, and client/service shutdown and reopening.
+  private service binding, prediction over Binder, and six repeated swipe gestures
+  with previews at 1× and 3× coordinate scales and uptime-based timestamps.
+  Client/service shutdown and reopening passed on rerun; one immediate reopen
+  exceeded the fixture's five-second readiness window.
   The temporary test application was then uninstalled.
 - Merge validation preserves upstream model sharing, locale-independent casing,
   apostrophe handling, and rejected-correction guards.
