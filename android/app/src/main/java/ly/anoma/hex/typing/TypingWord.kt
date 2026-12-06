@@ -46,6 +46,12 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     private val model = decoder.model
     var token = ""
         private set
+    private val nativeTaps = ArrayList<TypingBackend.Tap>()
+    private var nativeGrid: KeyGrid? = null
+    private var nativeResult: TypingBackend.Result? = null
+    private val backend get() = decoder.backend.takeUnless { standIn }
+    private fun nativeWords() = nativeResult ?: backend!!.words(before, token, nativeTaps, nativeGrid, suggestSwearWords)
+        .also { nativeResult = it }
     private var previous = -1
     private var literalOnly = false
     private val taps = ArrayList<SpatialDecoder.Tap>()
@@ -69,13 +75,13 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     private var finished: Finished? = null
     var suggestSwearWords = false
         set(value) {
-            if (value != field) { field = value; decision = null }
+            if (value != field) { field = value; decision = null; nativeResult = null }
         }
     /** Labs › Keyboard › Letters over the space bar as spaces (#3233): several bottom-row taps over the space bar in one
      * word, and one ending it, read as the spaces the thumb missed. */
     var letterSpaces = false
         set(value) {
-            if (value != field) { field = value; decision = null }
+            if (value != field) { field = value; decision = null; nativeResult = null }
         }
     /** Settings › Keyboard › Auto-capitalisation (iOS AutocorrectEngine.addsCapitals). Off, nothing adds a
      * capital you didn't type: "i" stays "i", "monday" "monday", German nouns as typed, the strip and its
@@ -97,6 +103,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
      * `before` is still the text it left; an empty `before` keeps it for the next call. */
     fun reset(before: String = "") {
         token = ""; taps.clear(); drawn.clear(); speeds.clear(); personalized = false; decision = null; literalOnly = false
+        nativeTaps.clear(); nativeResult = null
         this.before = before
         previousText = previousWord(before).takeIf { it.isNotEmpty() }
         previous = model.context(previousText.orEmpty())
@@ -116,7 +123,12 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     fun predictions(before: String, capitalize: Boolean? = null): List<String> {
         if (standIn) return emptyList()
         val text = if (endsBareWord(before)) "$before " else before
-        val words = when {
+        val native = backend
+        val words = if (native != null) {
+            if (!startsSentence(text) && (text.lastOrNull()?.isWhitespace() != true ||
+                currentToken(text.dropLast(1)) == null)) return emptyList()
+            native.words(text, "", emptyList(), nativeGrid, suggestSwearWords).words.filterNot(::blocked)
+        } else when {
             startsSentence(text) -> sentenceStarters[model.language]
             !text.last().isWhitespace() -> return emptyList()
             text.dropLast(1).lastOrNull()?.let { it in midSentenceMarks } == true -> clauseStarters[model.language]
@@ -204,6 +216,16 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val typed = Suggestion(token, Suggestion.Kind.Typed)
         // Your shortcut: what you typed and its phrase, which space puts in whatever autocorrect does.
         decoder.personal?.shortcut(lookup(token))?.let { return listOf(typed, Suggestion(it, Suggestion.Kind.Fix)) }
+        if (backend != null) {
+            val result = nativeWords()
+            val fix = if (autocorrect) replacement() else null
+            val pool = (listOfNotNull(fix) + decoder.personal?.completions(lookup(token)).orEmpty().map(::yours) + result.words)
+                .filter { !it.equals(token, true) && !blocked(it) }.distinct().take(2)
+            return listOf(typed) + pool.map { candidate ->
+                val shown = if (!addsCapitals && token.none { it.isUpperCase() }) candidate.lowercase() else cased(candidate)
+                Suggestion(shown, if (candidate == fix) Suggestion.Kind.Fix else Suggestion.Kind.Word)
+            }
+        }
         val fix = if (autocorrect && !standIn) replacement() else null
         val near = if (!autocorrect && nearWords && !standIn) replacement() else null
         val pool = ArrayList<String>(4)
@@ -252,7 +274,10 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     /** A letter tapped at (x, y); [fast] is how fast it came after the last key (FastTaps.fast), read only while
      * Labs › Keyboard › Looser fast taps is on. */
     fun letter(text: String, x: Double, y: Double, grid: KeyGrid, fast: Double = 0.0) {
-        token += text; decision = null
+        token += text; decision = null; nativeResult = null
+        nativeGrid = grid
+        if (!literalOnly && nativeTaps.size < MAX_LENGTH && text.length == 1)
+            nativeTaps.add(TypingBackend.Tap(text, x, y))
         if (spatial && !literalOnly && taps.size < MAX_LENGTH) {
             val loose = fastTaps?.loosening(fast) ?: 1.0
             val tap = decoder.score(grid, x, y, loose)
@@ -264,10 +289,13 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         }
     }
     fun explicit(text: String) {
+        nativeTaps.clear(); nativeResult = null
         token += text; taps.clear(); drawn.clear(); speeds.clear(); decision = null; literalOnly = true
     }
     fun pop() {
         if (token.isEmpty()) return
+        if (nativeTaps.size == token.length) nativeTaps.removeAt(nativeTaps.lastIndex) else nativeTaps.clear()
+        nativeResult = null
         if (taps.size == token.length) {
             taps.removeAt(taps.lastIndex); drawn.removeAt(drawn.lastIndex)
             if (speeds.size > taps.size) speeds.removeAt(speeds.lastIndex)
@@ -304,6 +332,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
      * so a letter without a key of its own counts as its base letter's (é as e). Only while
      * autocorrect is on in a word field, never with caps lock; the keyboard decides that. */
     fun likelierKey(before: String, hit: Char, near: Map<Char, Double>, keys: Collection<Char>): Char {
+        if (backend != null) return hit
         if (standIn || near.isEmpty()) return hit
         val token = currentToken(before)
         if (token == null && before.lastOrNull()?.let { it.isLetterOrDigit() || it == '\'' || it == '\u2019' } == true) return hit
@@ -369,6 +398,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // Your own word: never corrected into another, and spelled your way ("github" -> "GitHub").
         personal?.index(lookup(token))?.takeIf { it >= 0 }?.let { return yours(personal.text(it)).takeIf { s -> s != token } }
         if (literalOnly || blocked(token)) return null
+        if (backend != null) return nativeWords().correction?.takeUnless(::blocked)
         val lower = lookup(token.lowercase())
         val allCaps = token.length >= 2 && token.all { it.isUpperCase() }
         if (token.drop(1).any { it.isUpperCase() } && !allCaps) return null
@@ -410,6 +440,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val own = decoder.personal?.owns(reading) == true
         if (!addsCapitals) return if (own) reading else reading.lowercase()
         if (own) return if (reading.drop(1).none { it.isUpperCase() } && ordinary(reading)) reading.lowercase() else reading
+        if (backend != null) return reading
         val lower = reading.lowercase()
         if (model.language == "en" && (lower == "i" || lower.startsWith("i'"))) return "I" + lower.drop(1)
         if (lower.length < 2) return lower
@@ -452,6 +483,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val word = finished
         finished = null; pending = null
         if (standIn || token.isEmpty() || (ending == '.' && token.lowercase() in abbreviations)) return null
+        if (backend != null) return replacement()?.let { Correction(token, commit(it)) }
         var result: Correction? = null
         // Joins read the taps on the drawn keys alone: Adaptive touch never joins two words its own way.
         if (word?.taps != null && word.space != null && spatial && !literalOnly && drawn.size == token.length &&
@@ -514,6 +546,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
     fun suggestions(): List<String> {
         if (standIn || token.length !in 1..MAX_LENGTH) return emptyList()
+        if (backend != null) return nativeWords().words.filterNot(::blocked).take(3)
         val options = LinkedHashMap<String, Int>()
         for (w in model.completions(lookup(token.lowercase()), suggestSwearWords, previous)) options[model.text(w)] = model.frequencyCost(w)
         if (spatial && options.size < 3 && token.length >= 2 && !protected()) for (r in decision().readings)

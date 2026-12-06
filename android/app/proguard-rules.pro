@@ -17,3 +17,6 @@
     public static int wtf(...);
     public static int println(...);
 }
+
+# Imported decoder registers all native API entry points at load time.
+-keep class com.google.android.keyboard.client.delight5.** { *; }

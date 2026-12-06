@@ -615,9 +615,13 @@ internal class SwipeReader(private val spatial: SpatialDecoder) {
     private val decoder = SwipeDecoder(spatial.model)
     private var builtFrom: PersonalWords? = null
     private var built = false
+    private var context = ""
+    private var swears = false
 
     /** Swear words as Suggest swear words says, and the extra words again when your own words changed. */
-    fun prepare(swears: Boolean) {
+    fun prepare(swears: Boolean, context: String = "") {
+        this.context = context; this.swears = swears
+        if (spatial.backend != null) return
         decoder.swears = swears
         val personal = spatial.personal
         if (built && personal === builtFrom) return
@@ -628,7 +632,11 @@ internal class SwipeReader(private val spatial: SpatialDecoder) {
     }
 
     fun decode(xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, grid: KeyGrid, previous: String?, limit: Int) =
-        decoder.read(xs, ys, times, count, grid, previous, limit)
+        spatial.backend?.let { backend ->
+            val words = backend.swipe(context, xs, ys, times, count, grid, swears)
+                .filterNot { model.neverSuggest.blocks(it.lowercase(), swears, model.context(previous.orEmpty())) }.take(limit)
+            SwipeDecoder.Reading(words.mapIndexed { i, word -> SwipeDecoder.Candidate(word, i.toDouble()) }, words.size)
+        } ?: decoder.read(xs, ys, times, count, grid, previous, limit)
 
     /** The readings best first once a rare name or abbreviation costs [NAME_COST] more (iPhone's `SwipeTyping.ranked`):
      * the model's lowercase list holds names ("kent", "ut") a loose swipe of a common word could read as, and they

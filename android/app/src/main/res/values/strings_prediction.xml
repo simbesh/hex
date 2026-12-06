@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prediction_model">Typing engine</string>
+    <string name="prediction_model_detail">Choose one engine for English autocorrection, suggestions, swipe typing and predictions using previous words. Other languages use Hex.</string>
+    <string name="prediction_hex">Hex</string>
+    <string name="prediction_gboard">Gboard (English)</string>
+    <string name="prediction_import">Import Gboard APK…</string>
+    <string name="prediction_import_detail">Choose a Gboard 18.6.10.1002251336 ARM64 APK. Its full English model and decoder stay on this device.</string>
+    <string name="prediction_imported">Gboard imported. Select Gboard above to use it.</string>
+    <string name="prediction_import_failed">Import failed. Choose the supported Gboard ARM64 APK.</string>
+    <string name="prediction_unavailable">Gboard is unavailable. Select Hex in Labs → Keyboard → Typing engine, or import the supported Gboard APK.</string>
+    <string name="prediction_installed">Import installed Gboard</string>
+    <string name="prediction_choose_apk">Choose an APK file</string>
+</resources>

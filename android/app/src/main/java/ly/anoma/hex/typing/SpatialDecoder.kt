@@ -25,7 +25,7 @@ internal class KeyGrid @JvmOverloads constructor(val centres: Map<Char, KeyPoint
     private val rowScale = minOf(1.0, pitchY / referenceY)
     val missedSpaceCost = maxOf(3.9, 6.0 * rowScale * rowScale)
 }
-internal class SpatialDecoder(val model: TypingModel) {
+internal class SpatialDecoder(val model: TypingModel, val backend: TypingBackend? = null) {
     /** Your own words (`PersonalWords`), read beside the model's; null or empty without any. */
     @Volatile var personal: PersonalWords? = null
     /** Keyboard › Swipe typing's reader for this language, made at the first swipe. */

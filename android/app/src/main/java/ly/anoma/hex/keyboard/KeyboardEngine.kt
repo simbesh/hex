@@ -282,6 +282,12 @@ internal class KeyboardEngine(
     /** The clipboard changed: the strip's Paste tool comes or goes at once. */
     fun clipboardChanged() { surface?.toolsChanged() }
 
+    /** Drop English's decoder and any pending suggestions when the typing engine changes. */
+    fun typingEngineChanged() {
+        swiping = false; cancelChip(); forgetSwipe()
+        models.remove("en")
+        configureTyping()
+    }
     /** Android's personal dictionary changed: every loaded language reads it again, off the main thread. */
     fun personalWordsChanged() { for (decoder in models.values) loadPersonal(decoder) }
     private fun loadPersonal(decoder: SpatialDecoder) {
@@ -496,7 +502,7 @@ internal class KeyboardEngine(
      * curly apostrophe unchanged. */
     private fun shown(slot: Suggestion) =
         if (smartQuotesHere()) Suggestion(SmartQuotes.word(slot.text), slot.kind) else slot
-    private fun before() = if (secure) "" else target.before(96).orEmpty()
+    private fun before() = if (secure) "" else target.before(if (word?.decoder?.backend != null) 1024 else 96).orEmpty()
     private fun endsWith(suffix: String) = !secure && target.before(suffix.length) == suffix
     private fun canEndWord() = !secure && (target.after(1)?.firstOrNull()?.let {
         !it.isLetterOrDigit() && it !in "'’_/@#"
@@ -1049,10 +1055,11 @@ internal class KeyboardEngine(
         // A word delete took back stays remembered for this swipe; anything else ends the Undo dictation offer.
         if (dictated != null) offerUndo(null)
         continuation.clear(); cancelChip(); forgetSwipe(); adaptive?.forget()
-        val reader = w.decoder.swipe.also { it.prepare(feedback.suggestSwearWords) }
+        val b = before()
+        val context = if (SwipeText.needsSpace(b)) "$b " else b
+        val reader = w.decoder.swipe.also { it.prepare(feedback.suggestSwearWords, context) }
         swiping = true
         showStrip(emptyList())
-        val b = before()
         return SwipeContext(reader, TypingWord.previousWord(if (SwipeText.needsSpace(b)) "$b " else b).takeIf { it.isNotEmpty() })
     }
 

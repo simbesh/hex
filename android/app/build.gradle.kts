@@ -248,6 +248,7 @@ tasks.matching { it.name.matches(Regex("merge(Debug|Release|Preview)NativeLibs")
 }
 
 dependencies {
+    implementation("org.tukaani:xz:1.10")
     implementation("androidx.activity:activity-compose:1.10.1")
     // The style bundle Android's password managers require to render inline suggestions in the strip.
     implementation("androidx.autofill:autofill:1.1.0")
