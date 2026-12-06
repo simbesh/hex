@@ -28,6 +28,7 @@ public final class IpcCheck extends Instrumentation {
             } while (result.getWords().isEmpty() && !failed.get() && System.nanoTime() < deadline);
             if (result.getWords().isEmpty() || !result.getWords().get(0).equals("much"))
                 throw new AssertionError("IPC predictions: " + result);
+            checkSwearSuggestions(client);
             checkSwipePreviews(client);
             client.close();
             if (!client.words("thank you so ", "", Collections.emptyList(), null, false).getWords().isEmpty())
@@ -41,13 +42,27 @@ public final class IpcCheck extends Instrumentation {
             if (result.getWords().isEmpty() || !result.getWords().get(0).equals("nice"))
                 throw new AssertionError("Reopened engine: " + result);
             client.close(); client = null;
-            report.putString("result", "PASS: installed APK import, private decoder service IPC, repeated swipe previews at two densities, engine shutdown and reopening");
+            report.putString("result", "PASS: installed APK import, private decoder service IPC, swear setting off/on for tap suggestions and swipe previews at two densities, engine shutdown and reopening");
             finish(-1, report);
         } catch (Throwable failure) {
             report.putString("result", "FAIL: " + failure);
             finish(0, report);
         } finally { if (client != null) client.close(); }
     }
+    private static void checkSwearSuggestions(GboardClient client) {
+        KeyGrid grid = GboardNative.Companion.getDefaultGrid();
+        java.util.List<TypingBackend.Tap> taps = new java.util.ArrayList<>();
+        for (char letter : "shi".toCharArray()) {
+            KeyPoint point = grid.getCentres().get(letter);
+            taps.add(new TypingBackend.Tap(String.valueOf(letter), point.getX(), point.getY()));
+        }
+        for (boolean swears : new boolean[]{false, true, false}) {
+            java.util.List<String> words = client.words("", "shi", taps, grid, swears).getWords();
+            if (words.isEmpty() || words.contains("shit") != swears)
+                throw new AssertionError("Swear preference " + swears + ": " + words);
+        }
+    }
+
     private static void checkSwipePreviews(GboardClient client) {
         KeyGrid base = GboardNative.Companion.getDefaultGrid();
         for (double scale : new double[]{1.0, 3.0}) {
@@ -56,10 +71,10 @@ public final class IpcCheck extends Instrumentation {
                 centres.put(key.getKey(), new KeyPoint(key.getValue().getX() * scale, key.getValue().getY() * scale));
             KeyGrid grid = new KeyGrid(centres, 40 * scale, 56 * scale,
                 new KeyRect(80 * scale, 168 * scale, 320 * scale, 224 * scale));
-            for (int repeat = 0; repeat < 3; repeat++) {
-                String word = "hello";
-                double[] xs = new double[41], ys = new double[41], times = new double[41];
-                KeyPoint first = centres.get('h'); xs[0] = first.getX(); ys[0] = first.getY();
+            for (String word : new String[]{"hello", "shit"}) for (boolean swears : new boolean[]{false, true}) {
+                int length = (word.length() - 1) * 10 + 1;
+                double[] xs = new double[length], ys = new double[length], times = new double[length];
+                KeyPoint first = centres.get(word.charAt(0)); xs[0] = first.getX(); ys[0] = first.getY();
                 times[0] = 12000;
                 for (int i = 1; i < word.length(); i++) {
                     KeyPoint a = centres.get(word.charAt(i-1)), b = centres.get(word.charAt(i));
@@ -71,9 +86,11 @@ public final class IpcCheck extends Instrumentation {
                     }
                 }
                 for (int count = 5; count < xs.length; count += 5)
-                    client.swipe("", xs, ys, times, count, grid, false);
-                java.util.List<String> result = client.swipe("", xs, ys, times, xs.length, grid, false);
-                if (result.isEmpty() || !result.get(0).equals("hello"))
+                    client.swipe("", xs, ys, times, count, grid, swears);
+                java.util.List<String> result = client.swipe("", xs, ys, times, xs.length, grid, swears);
+                if (word.equals("shit") && !swears) {
+                    if (result.contains(word)) throw new AssertionError("Blocked swipe: " + result);
+                } else if (result.isEmpty() || !result.get(0).equals(word))
                     throw new AssertionError("Swipe after previews at scale " + scale + ": " + result);
             }
         }

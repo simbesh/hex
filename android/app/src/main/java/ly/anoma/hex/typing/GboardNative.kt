@@ -54,6 +54,7 @@ internal class GboardNative(private val directory: File) {
         } })
         Decoder.setRuntimeParamsNative(encode { message(1) {
             flag(1, true); flag(2, false) // No learning or user-history model.
+            flag(4, !swears) // Native block_offensive_words preference.
             flag(6, true); number(7, 1)
             number(16, 120); number(17, 15); number(18, 40); number(19, 2)
             flag(26, true); flag(37, true); flag(38, true); flag(39, true)
