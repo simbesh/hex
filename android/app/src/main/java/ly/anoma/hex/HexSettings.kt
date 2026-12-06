@@ -652,6 +652,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Toggle(stringResource(R.string.space_hold_cursor), stringResource(R.string.space_hold_cursor_detail),
                                     spaceHoldCursor) { typing.spaceHoldCursor = it }
                                 Rule()
+                                TypingEngineRows(typing, revision)
+                                Rule()
                                 ImportedWordsRows(typing, revision)
                                 Rule()
                                 Toggle(stringResource(R.string.marks_take_fix_space), stringResource(R.string.marks_take_fix_space_detail),

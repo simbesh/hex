@@ -16,6 +16,10 @@ import ly.anoma.hex.speech.Spoken
 
 internal class TypingPreferences(private val prefs: SharedPreferences) {
     constructor(context: Context) : this(context.getSharedPreferences("typing", Context.MODE_PRIVATE))
+    /** Labs › Typing engine: the bundled Hex model remains the default. */
+    var gboardTyping: Boolean
+        get() = prefs.getBoolean(GBOARD_TYPING, false)
+        set(value) { prefs.edit().putBoolean(GBOARD_TYPING, value).apply() }
     var layout: Spoken?
         get() = Spoken.matching(prefs.getString("layout", null))
         set(value) { prefs.edit().putString("layout", value?.layoutCode).apply() }
@@ -278,6 +282,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(2)).apply()
     }
     companion object {
+        const val GBOARD_TYPING = "gboardTyping"
         const val SUGGEST_SWEAR_WORDS = "suggestSwearWords"
         const val NUMBER_ROW = "numberRow"
         const val LOCAL_CURRENCY = "localCurrency"

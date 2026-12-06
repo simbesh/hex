@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prediction_model">输入引擎</string>
+    <string name="prediction_model_detail">为英语自动纠错、建议、滑行输入和上下文预测选择一个引擎。其他语言使用 Hex。</string>
+    <string name="prediction_hex">Hex</string>
+    <string name="prediction_gboard">Gboard（英语）</string>
+    <string name="prediction_import">导入 Gboard APK…</string>
+    <string name="prediction_import_detail">选择 Gboard 18.6.10.1002251336 ARM64 APK。完整英语模型和解码器仅保存在本设备上。</string>
+    <string name="prediction_imported">已导入 Gboard。请在上方选择 Gboard。</string>
+    <string name="prediction_import_failed">导入失败。请选择支持的 Gboard ARM64 APK。</string>
+    <string name="prediction_unavailable">Gboard 不可用。请在实验室 → 键盘 → 输入引擎中选择 Hex，或导入支持的 Gboard APK。</string>
+    <string name="prediction_installed">从已安装的 Gboard 导入</string>
+    <string name="prediction_choose_apk">选择 APK 文件</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prediction_model">Yazma motoru</string>
+    <string name="prediction_model_detail">İngilizce otomatik düzeltme, öneriler, kaydırarak yazma ve önceki kelimeleri kullanan tahminler için bir motor seçin. Diğer diller Hex kullanır.</string>
+    <string name="prediction_hex">Hex</string>
+    <string name="prediction_gboard">Gboard (İngilizce)</string>
+    <string name="prediction_import">Gboard APK içe aktar…</string>
+    <string name="prediction_import_detail">Gboard 18.6.10.1002251336 ARM64 APK dosyasını seçin. İngilizce modeli ve kod çözücü bu cihazda kalır.</string>
+    <string name="prediction_imported">Gboard içe aktarıldı. Kullanmak için yukarıdan Gboard seçin.</string>
+    <string name="prediction_import_failed">İçe aktarma başarısız. Desteklenen Gboard ARM64 APK dosyasını seçin.</string>
+    <string name="prediction_unavailable">Gboard kullanılamıyor. Labs → Klavye → Yazma motoru bölümünden Hex seçin veya desteklenen Gboard APK dosyasını içe aktarın.</string>
+    <string name="prediction_installed">Yüklü Gboard uygulamasından içe aktar</string>
+    <string name="prediction_choose_apk">APK dosyası seç</string>
+</resources>
