@@ -16,7 +16,6 @@ pub mod jev;
 pub mod look;
 pub mod named;
 pub mod policy;
-pub mod router;
 pub mod served;
 pub mod smart;
 pub mod undo;
@@ -54,9 +53,9 @@ pub struct Registration {
     pub seen_ms: u64,
 }
 
-/// The host's `/sdk.js` registration for `url` ([`crate::env::Pages`]), if it serves one.
-pub fn page_for(url: &str) -> Option<Registration> {
-    crate::env::get().pages.and_then(|pages| pages(url))
+/// Default `/sdk.js` lookup hook when no SDK server runs.
+pub fn page_for(_url: &str) -> Option<Registration> {
+    None
 }
 
 /// The parts of an `http(s)` URL routing needs.
@@ -572,7 +571,9 @@ pub fn route(url: &str, hooks: &Hooks) -> std::result::Result<Destination, Strin
 }
 
 fn routing_enabled() -> bool {
-    crate::env::get().config.send_captures && std::env::var_os("SCRAWL_NO_OPENCODE").is_none()
+    crate::env::get().config.send_captures
+        && std::env::var_os("HEX_NO_OPENCODE").is_none()
+        && std::env::var_os("SCRAWL_NO_OPENCODE").is_none()
 }
 
 /// Decides where a capture that just finished goes; `None` (logged) keeps it on the clipboard.
