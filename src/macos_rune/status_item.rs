@@ -14,7 +14,7 @@ use objc2_foundation::{MainThreadMarker, NSData, NSObject, NSSize, NSString};
 use crate::app_settings::{AppSettings, HotkeyBinding};
 use crate::calendar::CalendarMeeting;
 use crate::desktop::i18n::{menu_label as label, tr, tr_fill};
-use crate::desktop::tray_menu::model_menu_entries;
+use crate::desktop::tray_menu::ModelMenuEntry;
 use crate::transcription::models::{MODELS, TranscriptionModelId};
 use crate::transcription::preparation::PreparationStatus;
 
@@ -881,17 +881,12 @@ pub fn installed() -> bool {
     STATUS_ITEM.with(|controller| controller.borrow().is_some())
 }
 
-pub fn update_transcription(settings: &AppSettings, status: &PreparationStatus) {
+pub fn update_transcription(entries: &[ModelMenuEntry], status: &PreparationStatus) {
     STATUS_ITEM.with(|controller| {
         let controller = controller.borrow();
         let Some(controller) = controller.as_ref() else {
             return;
         };
-        let entries = model_menu_entries(
-            settings,
-            status.model.is_some(),
-            crate::transcription::models::is_installed,
-        );
         for (model, item) in &controller.model_items {
             let entry = entries.iter().find(|entry| entry.model == *model);
             item.setHidden(entry.is_none());
@@ -1011,7 +1006,7 @@ fn meeting_menu(state: &crate::meeting::watcher::MeetingMenuState, enabled: bool
                     .collect(),
             }
         }
-        MeetingMenuState::Transcribing => MeetingMenu {
+        MeetingMenuState::Transcribing { .. } => MeetingMenu {
             status: Some(tr("Transcribing meeting…").into()),
             ..Default::default()
         },
@@ -1453,6 +1448,7 @@ mod tests {
         let recording_state =
             |title: &str, chapters, warning, stopping| MeetingMenuState::Recording {
                 started,
+                started_at_ms: 1_700_000_000_000,
                 id: "1".into(),
                 title: title.into(),
                 chapters,
@@ -1514,7 +1510,7 @@ mod tests {
             chaptered.sections,
             ["00:00 · Image storage", "03:10 · Motion lint"]
         );
-        let transcribing = meeting_menu(&MeetingMenuState::Transcribing, true);
+        let transcribing = meeting_menu(&MeetingMenuState::Transcribing { id: None }, true);
         assert!(!transcribing.can_start && !transcribing.can_stop);
         assert_eq!(
             transcribing.status.as_deref(),
@@ -1651,6 +1647,7 @@ mod tests {
         use crate::meeting::watcher::MeetingMenuState;
         let recording = MeetingMenuState::Recording {
             started: std::time::Instant::now() - std::time::Duration::from_secs(754),
+            started_at_ms: 1_700_000_000_000,
             id: "1".into(),
             title: "Team sync".into(),
             chapters: Vec::new(),
