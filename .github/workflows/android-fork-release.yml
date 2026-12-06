@@ -13,12 +13,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: android-fork-release
-  cancel-in-progress: false
-
 jobs:
   build:
+    # A newer dev revision supersedes compilation/testing of an older one.
+    concurrency:
+      group: android-fork-build
+      cancel-in-progress: true
     if: github.repository == 'simbesh/hex' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -57,6 +57,10 @@ jobs:
           if-no-files-found: error
 
   publish:
+    # Once signing/publication starts, finish it; never cancel between draft creation and assets.
+    concurrency:
+      group: android-fork-publish
+      cancel-in-progress: false
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
