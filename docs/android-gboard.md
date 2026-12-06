@@ -59,7 +59,7 @@ the native fixtures, checking the protocol, and validating the new version.
 
 Validated on 2026-12-06:
 
-- `:app:testDebugUnitTest :app:assembleDebug`: 502 tests, zero failures.
+- `:app:testDebugUnitTest :app:assembleDebug`: 502 tests initially; 536 tests after stacking on the upstream refresh, zero failures.
 - `NativeCheck.java`, using the built Hex APK on a physical ARM64 phone: original
   APK import, native `tge` → `the` correction, a synthetic `hello` swipe, and
   100 repeated context queries. All 106 decode requests passed.
@@ -70,6 +70,8 @@ Validated on 2026-12-06:
   installed-Gboard import, native loading inside Android's application sandbox,
   private service binding, prediction over Binder, and client/service shutdown and reopening.
   The temporary test application was then uninstalled.
+- Merge validation preserves upstream model sharing, locale-independent casing,
+  apostrophe handling, and rejected-correction guards.
 - JVM tests cover provider routing across taps/prediction/swipe, full context,
   explicit-word protection, personal shortcuts, unsupported-language/address
   gates, malformed protobuf and preservation of existing imports on failure.

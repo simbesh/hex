@@ -38,6 +38,17 @@ class TypingBackendTest {
         // The bundled engine has no native dependency when selected again.
         assertNull(SpatialDecoder(model).backend)
     }
+    @Test fun rejectedNativeCorrectionsStayBlockedAfterUpstreamMerge() {
+        val word = TypingWord(SpatialDecoder(model, Engine()), true)
+        word.type("tge")
+        assertNull(word.finish(blocked = { original, replacement -> original == "tge" && replacement == "the" }))
+    }
+    @Test fun apostropheInvalidatesNativeCandidates() {
+        val engine = Engine(); val word = TypingWord(SpatialDecoder(model, engine), true)
+        word.type("tge"); word.strip(); val calls = engine.calls
+        word.apostrophe("'"); word.strip()
+        assertTrue(engine.calls > calls)
+    }
     @Test fun restoredWordsAreNeverAutomaticallyCorrectedAndShortcutsStillWin() {
         val engine = Engine(); val decoder = SpatialDecoder(model, engine); val word = TypingWord(decoder, true)
         word.restored("tge", ""); assertNull(word.replacement())

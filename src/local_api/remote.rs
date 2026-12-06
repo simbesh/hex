@@ -47,7 +47,10 @@ mod settings;
 mod timed;
 
 /// The remote listener for paired devices; Hex runs on without it.
-pub(super) fn start_listener(context: Arc<HttpContext>) -> Option<JoinHandle<()>> {
+pub(super) fn start_listener(
+    context: Arc<HttpContext>,
+    #[cfg(windows)] shutdown_event: Option<Arc<super::WindowsShutdownEvent>>,
+) -> Option<JoinHandle<()>> {
     let port = crate::remote::pairing::port();
     let address = crate::remote::pairing::listen_address().ok()?;
     let listener = TcpListener::bind((address, port))
@@ -57,7 +60,16 @@ pub(super) fn start_listener(context: Arc<HttpContext>) -> Option<JoinHandle<()>
     let (ready, readiness) = mpsc::sync_channel(1);
     let worker = thread::Builder::new()
         .name("remote-api".into())
-        .spawn(move || serve(listener, context, handle_request, ready))
+        .spawn(move || {
+            serve(
+                listener,
+                context,
+                handle_request,
+                ready,
+                #[cfg(windows)]
+                shutdown_event,
+            )
+        })
         .inspect_err(|error| tracing::warn!(%error, "could not start the remote listener"))
         .ok()?;
     if readiness.recv_timeout(Duration::from_secs(1)) != Ok(true) {

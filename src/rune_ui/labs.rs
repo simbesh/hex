@@ -26,7 +26,7 @@ pub(super) use self::store::{page, search_field, tabs};
 use super::controls::{self, Paint};
 use super::icons::{
     BOOK, CALENDAR, CAMERA, CLOCK, FOLDER, GLOBE, KEYBOARD, MIC, MOUSE, PANEL, SPARKLES, TERMINAL,
-    TIMER, WAVE,
+    TIMER, VOLUME, WAVE,
 };
 use super::sidebar::{NAV_ROW_GAP, NAV_ROW_HEIGHT, VOICE_FILTER_ICON};
 use super::{Pane, Ui};
@@ -684,19 +684,17 @@ fn rows(ui: &Ui) -> Vec<Row> {
         }
     }
     rows.push(row(Feature::Appearance, Some(&PANEL)));
+    rows.push(row(Feature::ClassicIndicator, Some(&WAVE)));
+    rows.push(row(Feature::RiseAndFallSounds, Some(&VOLUME)));
     if caps.meetings {
-        rows.push(row(Feature::LiveChapters, None));
+        rows.push(row(Feature::MeetingShortcut, Some(&KEYBOARD)));
         rows.push(row(Feature::MeetingAudioSource, None));
         rows.push(row(Feature::StopAnyCallRecording, None));
+        rows.push(row(Feature::MeetingApiStatus, None));
         // macOS's menu bar, capsule, and Meetings pane offer the switch.
         if cfg!(target_os = "macos") {
             rows.push(row(Feature::MeetingMicrophoneMute, None));
             rows.push(row(Feature::MeetingRadar, None));
-        }
-        // macOS's Accessibility client and Windows's UI Automation reader
-        // read the call app's window.
-        if cfg!(any(target_os = "macos", target_os = "windows")) {
-            rows.push(row(Feature::MeetingSpeakerNames, None));
         }
         // macOS's status item shows the elapsed time beside the mark.
         if cfg!(target_os = "macos") {
@@ -709,28 +707,24 @@ fn rows(ui: &Ui) -> Vec<Row> {
             // macOS's Meetings settings draw the Calendars row's bulk button.
             rows.push(row(Feature::CalendarSelectAll, Some(&CALENDAR)));
         }
-        if Feature::MeetingImport.on_this_os() {
-            rows.push(row(Feature::MeetingImport, None));
+        // Windows' UI Automation reader finds the Google Meet app's window.
+        if caps.os == super::platform::Os::Windows && caps.meeting_speaker_names {
+            rows.push(row(Feature::MeetAppSpeakerNames, None));
         }
         // macOS and Windows place a capsule on a native display; a native
         // Wayland capsule has no display to measure at all.
         if Feature::MeetingIndicatorDisplay.on_this_os() {
             rows.push(row(Feature::MeetingIndicatorDisplay, None));
         }
-        rows.push(row(Feature::TranscriptEdits, None));
+        // Every OS's recorder reports through the same local API.
+        rows.push(row(Feature::MeetingLifecycleEvents, None));
     }
     rows.push(row(Feature::VocabularyFiles, Some(&BOOK)));
     // macOS's menu-bar menu offers it, right under Speech Model.
     if caps.os == super::platform::Os::Macos {
         rows.push(row(Feature::VocabularyMenu, None));
     }
-    // macOS reads the focused window through Accessibility as a capture
-    // becomes real.
-    if caps.os == super::platform::Os::Macos {
-        rows.push(row(Feature::ScreenVocabulary, Some(&BOOK)));
-        // macOS reads back the field a dictation pasted into.
-        rows.push(row(Feature::LearnFromCorrections, Some(&BOOK)));
-    }
+
     if caps.keyboard_model_switching {
         rows.push(row(Feature::KeyboardModelSwitching, Some(&KEYBOARD)));
     }
@@ -809,6 +803,9 @@ fn rows(ui: &Ui) -> Vec<Row> {
             // The screenshot cards' own poll closes a card left alone.
             #[cfg(hex_capture)]
             rows.push(row(Feature::ScreenshotAutoClose, Some(&CAMERA)));
+            // One capture bar in the picker, Shift to annotate, and a Trash target for cards.
+            #[cfg(hex_capture)]
+            rows.push(row(Feature::UnifiedCapture, Some(&CAMERA)));
             // macOS 27's SCClipBufferingOutput keeps a rolling 15 s display ring in replayd.
             #[cfg(hex_capture)]
             if Feature::AnnotateReplay.on_this_os() {
@@ -858,14 +855,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::SpokenFormatting, None));
     rows.push(row(Feature::SpokenSymbols, None));
     rows.push(row(Feature::FillerWords, None));
-    // Core ML runs the v1 tagger, and only macOS builds link its bridge, so
-    // Linux renders of macOS scenes leave it out.
-    if caps.os == super::platform::Os::Macos && cfg!(target_os = "macos") {
-        rows.push(row(Feature::CleanupTagger, Some(&SPARKLES)));
-    }
-    // Every OS runs the v2 tagger (Core ML on macOS, pure-Rust ONNX on Windows
-    // and Linux) in developer builds.
-    rows.push(row(Feature::CleanupTaggerV2, Some(&SPARKLES)));
+
     // Every OS writes each dictation in the chosen style after its
     // corrections and before its transformations.
     rows.push(row(Feature::DictationStyle, None));
@@ -955,9 +945,15 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::SpeakersOnly, None));
     rows.push(row(Feature::KeepMicrophoneOpen, Some(&TIMER)));
     // macOS opens dictation's microphone through Apple's voice processing, so
-    // Control Center's Mic Mode can offer Voice Isolation.
+    // Control Center's Mic Mode can offer Voice Isolation, and can keep a
+    // Bluetooth dictation microphone warm across dictations.
     if caps.os == super::platform::Os::Macos {
+        rows.push(row(Feature::KeepBluetoothMicWarm, Some(&MIC)));
+        rows.push(row(Feature::AirpodsStereo, Some(&MIC)));
         rows.push(row(Feature::VoiceIsolation, Some(&MIC)));
+    }
+    if caps.airpods_direct_capture {
+        rows.push(row(Feature::AirPodsDirectCapture, Some(&MIC)));
     }
     let ultra_locked = Feature::ParakeetUltra.managed().is_none()
         && Feature::ParakeetUltra.off_refusal(&ui.settings).is_some();
@@ -1084,9 +1080,6 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::FasterLiveText => "lab-faster-live-text",
         Feature::FailureNotices => "lab-failure-notices",
         Feature::LiveTyping => "lab-live-typing",
-        Feature::LiveChapters => "lab-live-chapters",
-        Feature::ScreenVocabulary => "lab-screen-vocabulary",
-        Feature::LearnFromCorrections => "lab-learn-from-corrections",
         Feature::TerminalPaste => "lab-terminal-paste",
         Feature::KeyboardModelSwitching => "lab-keyboard-model-switching",
         Feature::ModelSwitchShortcut => "lab-model-switch-shortcut",
@@ -1102,8 +1095,6 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::CleanUpWithAppleIntelligence => "lab-clean-up",
         Feature::NeutralVoice => "lab-neutral-voice",
         Feature::PromptRewrite => "lab-prompt-rewrite",
-        Feature::CleanupTagger => "lab-clean-up-what-i-say",
-        Feature::CleanupTaggerV2 => "lab-clean-up-what-i-say-v2",
         Feature::SecondDictationShortcut => "lab-second-dictation-shortcut",
         Feature::MoreDictationShortcuts => "lab-more-dictation-shortcuts",
         Feature::TerminalPasteShortcut => "lab-terminal-paste-shortcut",
@@ -1150,8 +1141,6 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::AnnotateLastSession => "lab-annotate-last-session",
         Feature::AnnotateRepeatSend => "lab-annotate-repeat-send",
         Feature::AnnotateArrowSuggestions => "lab-annotate-arrow-suggestions",
-        Feature::MeetingImport => "lab-meeting-import",
-        Feature::TranscriptEdits => "lab-transcript-edits",
         Feature::OpenCodeInWsl => "lab-opencode-in-wsl",
         Feature::YoloMode => "lab-yolo-mode",
         Feature::ApiProcessing => "lab-api-processing",
@@ -1174,18 +1163,27 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::VocabularyMenu => "lab-vocabulary-menu",
         Feature::DictationStyle => "lab-dictation-style",
         Feature::StopAnyCallRecording => "lab-stop-any-call-recording",
+        Feature::MeetingApiStatus => "lab-meeting-api-status",
         Feature::ClipboardPhrase => "lab-clipboard-phrase",
         Feature::MeetingMicrophoneMute => "lab-meeting-microphone-mute",
         Feature::MeetingIndicatorDisplay => "lab-meeting-indicator-display",
         Feature::MeetingAudioSource => "lab-meeting-audio-source",
         Feature::MiddleMouseDictation => "lab-middle-mouse-dictation",
-        Feature::MeetingSpeakerNames => "lab-meeting-speaker-names",
         Feature::ScreenshotAutoClose => "lab-screenshot-auto-close",
         Feature::HideMeetingMenuBarTimer => "lab-hide-meeting-menu-bar-timer",
         Feature::DictationMenu => "lab-dictation-menu",
         Feature::LiquidGlassHud => "lab-liquid-glass-hud",
         Feature::VoiceRemote => "lab-voice-remote",
         Feature::MeetingRadar => "lab-meeting-radar",
+        Feature::MeetingShortcut => "lab-meeting-shortcut",
+        Feature::UnifiedCapture => "lab-unified-capture",
+        Feature::ClassicIndicator => "lab-classic-indicator",
+        Feature::RiseAndFallSounds => "lab-rise-and-fall-sounds",
+        Feature::MeetAppSpeakerNames => "lab-meet-app-speaker-names",
+        Feature::KeepBluetoothMicWarm => "lab-keep-bluetooth-mic-warm",
+        Feature::AirPodsDirectCapture => "lab-airpods-direct-capture",
+        Feature::AirpodsStereo => "lab-airpods-stereo",
+        Feature::MeetingLifecycleEvents => "lab-meeting-lifecycle-events",
     }
 }
 

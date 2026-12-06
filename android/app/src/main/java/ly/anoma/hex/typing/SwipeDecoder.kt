@@ -1,5 +1,7 @@
 package ly.anoma.hex.typing
 
+import java.util.Locale
+
 import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -130,11 +132,17 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
         }
         val size get() = texts.size
         companion object {
-            /** A contraction's first word: "do" for "don't", "i" for "i'm". */
-            fun head(contraction: String): String? {
-                if (contraction.endsWith("n't")) return contraction.dropLast(3)
-                val apostrophe = contraction.indexOf('\'')
-                return if (apostrophe > 0) contraction.substring(0, apostrophe) else null
+            /** A contraction's first word: "do" for "don't", "will" for "won't", "i" for "i'm". */
+            fun head(contraction: String): String? = when (val lower = contraction.lowercase(java.util.Locale.ROOT).replace('\u2019', '\'')) {
+                "won't" -> "will"
+                "can't" -> "can"
+                "shan't" -> "shall"
+                "y'all" -> "you"
+                "ain't", "o'clock", "ma'am", "c'mon" -> null
+                else -> {
+                    if (lower.endsWith("n't")) lower.dropLast(3).takeIf { it.isNotEmpty() }
+                    else lower.indexOf('\'').let { if (it > 0) lower.substring(0, it) else null }
+                }
             }
         }
     }
@@ -634,7 +642,7 @@ internal class SwipeReader(private val spatial: SpatialDecoder) {
     fun decode(xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, grid: KeyGrid, previous: String?, limit: Int) =
         spatial.backend?.let { backend ->
             val words = backend.swipe(context, xs, ys, times, count, grid, swears)
-                .filterNot { model.neverSuggest.blocks(it.lowercase(), swears, model.context(previous.orEmpty())) }.take(limit)
+                .filterNot { model.neverSuggest.blocks(it.lowercase(Locale.ROOT), swears, model.context(previous.orEmpty())) }.take(limit)
             SwipeDecoder.Reading(words.mapIndexed { i, word -> SwipeDecoder.Candidate(word, i.toDouble()) }, words.size)
         } ?: decoder.read(xs, ys, times, count, grid, previous, limit)
 

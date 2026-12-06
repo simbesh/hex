@@ -1,11 +1,11 @@
 {
   "upstream": "https://github.com/anomalyco/hex",
-  "upstreamBase": "6e237bea1c3085a223a924dbf178a426af76f86d",
+  "upstreamBase": "18afcb20a6dbf74f003173ae349e8480689b2527",
   "carl": "https://github.com/carlassmann/hex",
-  "carlBaseline": "9a633a3533cb52a9bdb0ecf0b6cdcd9e3b12c0b3",
+  "carlBaseline": "8deb95aa879e1f5c7833d382559855996df6b620",
   "carlServerCommit": "87c53a3b9b2cb887072a2b248a6ff8da0342ddd3",
   "importedAs": "46037523585030da27cc91fd60448a890ec055f5",
-  "inspectedOn": "2026-12-02",
+  "inspectedOn": "2026-12-06",
   "protocol": "POST /pair; POST /remote/dictations?progress=1; NDJSON stage=done/failed",
-  "notes": "Only the server commit was cherry-picked. Android follows the iOS client design without importing its signing or bundle identifiers. Remote devices Labs gating was adapted from Carl's design. Refreshed anomalyco through 6e237bea (46 commits); Carl head remains at the previously inspected baseline, with no new patches to import or defer. Preserved paired-device routing alongside upstream connection preparation and streaming workers."
+  "notes": "Merged anomalyco/dev through 18afcb20 (113 commits), including Android keyboard reliability/performance and Linux audio, dictation and desktop updates. Preserved fork remote protocol, pairing, settings, response-before-usage ordering, Android updater and persistent clipboard history. Reviewed Carl 8deb95aa879e1f5c7833d382559855996df6b620: iOS-only fix inserts paired-server text without client reprocessing; not imported because this refresh targets Android/Linux and Android already preserves processed remote text. No new Carl server/protocol fixes; iOS fix remains deferred if this fork ships an iOS client."
 }

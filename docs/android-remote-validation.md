@@ -146,3 +146,48 @@ used unchanged; this fork installs or starts no VPN.
   expected text and remote-computer attribution. No live microphone or audible
   playback was used. The test pairing was revoked and the emulator's previous
   remote preferences restored. This was not a physical-phone test.
+
+## Upstream refresh (2026-12-06)
+
+- Merged anomalyco/dev through `18afcb20` (113 commits) on a maintenance
+  branch from the fork's `origin/dev`. Desktop base is 3.6.1; Android retains
+  upstream base 0.2.3 / code 6 and the existing fork build-number scheme.
+- Inspected Carl's `8deb95aa`: its only new patch bypasses local reprocessing
+  for iOS paired-server transcripts. Android already does this. No server or
+  protocol changes were imported; the iOS-only patch is recorded as deferred.
+- Resolved clipboard conflicts by retaining configurable persistent history,
+  paste recency and explicit password-field Paste while adopting upstream's
+  asynchronous persistence and keyboard fixes. Kept remote routing alongside
+  upstream's accept-loop changes and moved the Remote devices modal variant
+  into upstream's extracted overlays module. Fixed an imported Clippy warning
+  in meeting status and gated a macOS-only test import appropriately.
+- Linux native build and `cargo clippy --locked --bin hex -- -D warnings`
+  passed. Formatting, code-shape and Nix-pin checks passed.
+- The targeted desktop suite ran 1,242 tests: 1,240 passed initially. The
+  snapshot-isolation check initially encountered PulseAudio creating its
+  cookie in the temporary home; it passed with an explicit external test
+  cookie (alongside eight meeting-status tests). The platform-golden sweep
+  exceeded the default 60-second limit and passed alone under the repository's
+  CI timeout. Updated light/dark snapshots were visually inspected, including
+  remote pairing and the fork footer. All 12 golden/isolation checks then
+  passed again without updating snapshots, using that CI profile and cookie.
+- Android ARM64 debug assembly and all 528 JVM tests passed. An x86_64 emulator
+  build also assembled. Verified package `ly.anoma.hex.remote`, label Hex
+  Remote, ARM64 ABI, and a certificate matching the previously published APK.
+  These local builds used the default code 8 for testing, not distribution.
+- Live isolated-server checks passed for authenticated read-only settings,
+  unauthenticated/revoked rejection, and progress/plain/timed transcription.
+  All three responses completed while the pairing metadata lock was held;
+  last-used persistence followed delivery. Settings reads and invalid audio
+  did not advance last use.
+- An Android 16/API 36 x86_64 emulator paired through the actual form using a
+  descriptive timestamped name and separate platform, displayed the desktop
+  model/settings, and delivered fixture audio to the desktop with fallback
+  disabled. Server completion and last-used tracking confirmed delivery. This
+  was not a physical-phone or keyboard text-insertion check. The test pairing
+  was revoked and previous emulator pairing preferences restored. Audio used
+  injection with an isolated null audio device, without audible playback.
+- All 63 site tests and 88 SDK tests passed, plus SDK type checking, build and
+  package dry-run. The unchanged fork release workflow passed actionlint.
+- Per Simon's instruction, this refresh is committed locally only: no push,
+  PR, installed desktop replacement, or APK publication.
