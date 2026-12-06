@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import kotlin.concurrent.thread
+import ly.anoma.hex.typing.GboardClient
 import ly.anoma.hex.typing.GboardModelFile
 import ly.anoma.hex.typing.GboardService
 import ly.anoma.hex.typing.TypingPreferences
@@ -27,6 +28,8 @@ internal fun TypingEngineRows(typing: TypingPreferences, revision: Int) {
     var choosing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var clearing by remember { mutableStateOf(false) }
+    var clearStatus by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     val supportedAbi = remember { android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a") }
     val installed = remember {
@@ -56,6 +59,26 @@ internal fun TypingEngineRows(typing: TypingPreferences, revision: Int) {
     Rule()
     Entry(stringResource(R.string.prediction_import), status ?: stringResource(R.string.prediction_import_detail),
         value = if (busy) "…" else "›", action = { if (!busy) importing = true })
+    if (available) {
+        Rule()
+        Entry(stringResource(R.string.prediction_clear_learning), clearStatus ?: stringResource(R.string.prediction_learning_detail),
+            value = if (busy) "…" else "›", action = { if (!busy) clearing = true })
+    }
+    if (clearing) AlertDialog(onDismissRequest = { clearing = false },
+        title = { Text(stringResource(R.string.prediction_clear_learning)) },
+        text = { Text(stringResource(R.string.prediction_clear_learning_detail)) },
+        confirmButton = { TextButton(onClick = {
+            clearing = false; busy = true
+            val client = GboardClient(app)
+            thread(name = "hex-gboard-clear") {
+                val success = try { client.clearHistory() } finally { client.close() }
+                Handler(Looper.getMainLooper()).post {
+                    busy = false
+                    clearStatus = resources.getString(if (success) R.string.prediction_learning_cleared else R.string.prediction_learning_clear_failed)
+                }
+            }
+        }) { Text(stringResource(R.string.prediction_clear_learning)) } },
+        dismissButton = { TextButton(onClick = { clearing = false }) { Text(stringResource(R.string.learn_fixes_cancel)) } })
     if (choosing) {
         AlertDialog(onDismissRequest = { choosing = false },
             title = { Text(stringResource(R.string.prediction_model)) },

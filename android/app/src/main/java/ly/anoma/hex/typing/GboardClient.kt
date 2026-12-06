@@ -19,9 +19,11 @@ internal class GboardClient(context: Context, private val unavailable: () -> Uni
     @Volatile private var endpoint: IBinder? = null
     @Volatile private var ready = false
     @Volatile private var closed = false
-    private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(1),
+    private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(16),
         { task -> Thread(task, "hex-gboard-client") }, ThreadPoolExecutor.AbortPolicy())
     private var reported = false
+    @Volatile private var historyEpoch = 0
+    @Volatile private var personal: List<String>? = null
     private fun failed() {
         Handler(Looper.getMainLooper()).post { if (!closed && !reported) { reported = true; unavailable() } }
     }
@@ -31,7 +33,7 @@ internal class GboardClient(context: Context, private val unavailable: () -> Uni
             endpoint = service
             try { worker.execute {
                 ready = transact(Bundle().apply { putBoolean("warm", true) }).getBoolean("ready")
-                if (!ready) failed()
+                if (!ready) failed() else sendPersonal()
             } } catch (_: java.util.concurrent.RejectedExecutionException) { /* Already closed. */ }
         }
         override fun onServiceDisconnected(name: ComponentName) { endpoint = null; ready = false; failed() }
@@ -44,7 +46,7 @@ internal class GboardClient(context: Context, private val unavailable: () -> Uni
         return try {
             data.writeInterfaceToken(GboardService.DESCRIPTOR); data.writeBundle(request)
             if (!binder.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0)) return Bundle()
-            reply.readException(); reply.readBundle(javaClass.classLoader) ?: Bundle()
+            reply.readException(); (reply.readBundle(javaClass.classLoader) ?: Bundle()).also { historyEpoch = it.getInt("historyEpoch", historyEpoch) }
         } catch (_: Exception) { failed(); Bundle() } finally { data.recycle(); reply.recycle() }
     }
     private fun query(request: Bundle): Bundle {
@@ -54,6 +56,35 @@ internal class GboardClient(context: Context, private val unavailable: () -> Uni
             try { future.get(120, TimeUnit.MILLISECONDS) } finally { future.cancel(false) }
         } catch (_: Exception) { failed(); Bundle() }
     }
+    private fun mutate(request: Bundle) {
+        if (closed || !ready) return
+        request.putInt("historyEpoch", historyEpoch)
+        try { worker.execute { if (!closed && !transact(request).getBoolean("ok")) failed() } }
+        catch (_: java.util.concurrent.RejectedExecutionException) { failed() }
+    }
+    override fun learn(word: String, before: String) {
+        val entry = GboardLearning.entry(word, before) ?: return
+        mutate(Bundle().apply { putString("operation", "learn"); putString("word", entry.word); putString("context", entry.context) })
+    }
+    override fun personalWords(words: List<String>) {
+        personal = words.take(10000).filter { it.length <= 48 }.toList()
+        if (ready) mutate(Bundle().apply { putString("operation", "personal"); putStringArrayList("personal", ArrayList(personal.orEmpty())) })
+    }
+    private fun sendPersonal() {
+        if (personal == null) return
+        transact(Bundle().apply { putString("operation", "personal"); putStringArrayList("personal", ArrayList(personal.orEmpty())) })
+    }
+    /** Settings calls this off the UI thread, using a temporary bound client. */
+    fun clearHistory(): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (!ready && !closed && System.nanoTime() < deadline) Thread.sleep(25)
+        if (!ready || closed) return false
+        return try {
+            worker.submit<Boolean> { transact(Bundle().apply { putString("operation", "clear") }).getBoolean("ok") }
+                .get(10, TimeUnit.SECONDS)
+        } catch (_: Exception) { false }
+    }
+
     override fun words(before: String, token: String, taps: List<TypingBackend.Tap>, grid: KeyGrid?, swears: Boolean): TypingBackend.Result {
         if (token.length > TypingWord.MAX_LENGTH) return TypingBackend.Result()
         val response = query(Bundle().apply {

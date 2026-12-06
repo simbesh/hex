@@ -11,12 +11,15 @@ import java.io.File
 /** A native decoder fault cannot take down the IME or its dictation session. Not exported. */
 class GboardService : Service() {
     private var native: GboardNative? = null
+    private var historyEpoch = 0
+    private val personal by lazy { GboardPersonalModel(File(noBackupFilesDir, "gboard-learning")) }
     private val endpoint = object : Binder() {
         @Synchronized override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code != IBinder.FIRST_CALL_TRANSACTION) return super.onTransact(code, data, reply, flags)
             data.enforceInterface(DESCRIPTOR)
             val request = requireNotNull(data.readBundle(javaClass.classLoader))
             val result = try { query(request) } catch (_: Exception) { Bundle() } catch (_: LinkageError) { Bundle() }
+            result.putInt("historyEpoch", historyEpoch)
             reply?.writeNoException(); reply?.writeBundle(result)
             return true
         }
@@ -28,8 +31,25 @@ class GboardService : Service() {
         android.os.Process.killProcess(android.os.Process.myPid())
     }
     private fun query(request: Bundle): Bundle {
-        val engine = native ?: GboardNative(directory(this)).also { native = it }
+        val engine = native ?: GboardNative(directory(this), personal).also { native = it }
         if (request.getBoolean("warm")) return Bundle().apply { putBoolean("ready", true) }
+        when (request.getString("operation")) {
+            "learn" -> {
+                // A clear discards learning queued by other clients before that clear.
+                if (request.getInt("historyEpoch") != historyEpoch) return Bundle().apply { putBoolean("ok", true) }
+                val word = request.getString("word").orEmpty(); val context = request.getString("context").orEmpty()
+                require(word.length <= 48 && context.length <= 150)
+                personal.learn(word, context)
+                return Bundle().apply { putBoolean("ok", true) }
+            }
+            "personal" -> {
+                val words = request.getStringArrayList("personal").orEmpty()
+                require(words.size <= 10000 && words.all { it.length <= 48 })
+                personal.personalWords(words)
+                return Bundle().apply { putBoolean("ok", true) }
+            }
+            "clear" -> { personal.clearHistory(); historyEpoch++; return Bundle().apply { putBoolean("ok", true) } }
+        }
         val before = request.getString("before").orEmpty(); val token = request.getString("token").orEmpty()
         require(before.length <= 1024 && token.length <= TypingWord.MAX_LENGTH)
         val grid = GboardRequest.grid(request)

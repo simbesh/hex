@@ -11,4 +11,9 @@
     <string name="prediction_unavailable">Gboard 不可用。请在实验室 → 键盘 → 输入引擎中选择 Hex，或导入支持的 Gboard APK。</string>
     <string name="prediction_installed">从已安装的 Gboard 导入</string>
     <string name="prediction_choose_apk">选择 APK 文件</string>
+    <string name="prediction_clear_learning">清除 Gboard 学习记录</string>
+    <string name="prediction_learning_detail">Gboard 在本机学习词语和简短词序列，用于建议、滑行输入和下一词预测。</string>
+    <string name="prediction_clear_learning_detail">要删除 Hex 的 Gboard 引擎学习的词语和使用记录吗？Android 个人词典和导入的 Gboard 模型将保留。</string>
+    <string name="prediction_learning_cleared">已清除 Gboard 学习记录。</string>
+    <string name="prediction_learning_clear_failed">无法清除学习记录。请重试。</string>
 </resources>
