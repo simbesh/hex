@@ -4,6 +4,7 @@
 /// Columns: Polish, Chinese (Simplified), Japanese, German, Spanish, Ukrainian.
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
+    ("Update check started", ["Rozpoczęto sprawdzanie aktualizacji", "已开始检查更新", "更新の確認を開始しました", "Updateprüfung gestartet", "Comprobación de actualizaciones iniciada", "Перевірку оновлень розпочато"]),
     ("Find a setting or lab", ["Znajdź ustawienie lub funkcję Labs", "查找设置或实验功能", "設定や Labs の機能を検索", "Einstellung oder Labs-Funktion suchen", "Buscar un ajuste o una función de Labs", "Знайти налаштування або функцію Labs"]),
     ("No matching settings or labs", ["Brak pasujących ustawień lub funkcji Labs", "没有匹配的设置或实验功能", "一致する設定や Labs の機能はありません", "Keine passenden Einstellungen oder Labs-Funktionen", "No hay ajustes ni funciones de Labs que coincidan", "Немає відповідних налаштувань або функцій Labs"]),
     ("The keys you press to dictate", ["Klawisze naciskane podczas dyktowania", "用于听写的按键", "音声入力に使うキー", "Die Tasten zum Diktieren", "Las teclas que pulsas para dictar", "Клавіші для диктування"]),

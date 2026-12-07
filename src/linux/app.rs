@@ -32,6 +32,7 @@ use crate::linux::service::{
     self as linux_service, Activation, Control, Published, ShortcutRoute, Status,
 };
 
+mod actions;
 mod control;
 mod host;
 mod model;
@@ -162,6 +163,7 @@ struct LinuxDesktopHost {
     checking: bool,
     transcription_error: Option<String>,
     updater: crate::updater::Updater,
+    fork_updater: Option<super::fork_update::ForkUpdater>,
     output: crate::linux::dictation::DictationOutput,
     /// The local API's `/dictations` controls, for whichever listener runs.
     dictations: crate::dictation::service::DictationQueue,
@@ -694,6 +696,7 @@ impl LinuxDesktopHost {
             swap_other: None,
             checking: false,
             transcription_error: None,
+            fork_updater: super::fork_update::ForkUpdater::detect(&updater.status()),
             updater,
             output,
             dictations: crate::dictation::service::DictationQueue::default(),
@@ -916,6 +919,9 @@ impl LinuxDesktopHost {
     }
 
     fn refresh(&mut self) {
+        if let Some(updater) = &mut self.fork_updater {
+            updater.refresh();
+        }
         if crate::transcription::other_model::take_request() {
             self.swap_model();
         }
@@ -1373,7 +1379,10 @@ impl LinuxDesktopHost {
     }
 
     fn snapshot(&self) -> DesktopSnapshot {
-        let update_status = self.updater.status();
+        let update_status = self.fork_updater.as_ref().map_or_else(
+            || self.updater.status(),
+            super::fork_update::ForkUpdater::status,
+        );
         DesktopSnapshot {
             activity: self.activity.clone(),
             listener: DesktopListenerSnapshot {
@@ -1445,55 +1454,6 @@ impl LinuxDesktopHost {
             .map(|listener| ShortcutRoute {
                 commands: listener.commands.clone(),
             })
-    }
-
-    fn dispatch(&mut self, action: DesktopAction) -> Result<()> {
-        match action {
-            DesktopAction::ClearError => {
-                self.error = None;
-                self.settings_error = None;
-                self.dismissed_failure_at = self.activity.last_failure.as_ref().map(|(at, _)| *at);
-            }
-            DesktopAction::CheckForUpdates
-            | DesktopAction::OpenUpdate
-            | DesktopAction::RestartIntoUpdate
-            | DesktopAction::ConfirmUpdateSwitch
-            | DesktopAction::WindowFocused => {
-                if let Err(error) = self.updater.act(&action) {
-                    self.error = Some(format!("Could not restart Hex: {error:#}"));
-                    return Err(error);
-                }
-                // Only an accepted restart relaunches with the window open;
-                // a refused one leaves the next launch as it was.
-                if matches!(action, DesktopAction::RestartIntoUpdate)
-                    && let Some(marker) = reopen_marker()
-                {
-                    let _ = std::fs::write(marker, b"");
-                }
-            }
-            DesktopAction::SetDictationShortcut(shortcut) => {
-                self.set_hotkey(ShortcutTarget::Dictation, shortcut)?;
-            }
-            DesktopAction::StartListening => {
-                self.error = None;
-                self.dismissed_failure_at = self.activity.last_failure.as_ref().map(|(at, _)| *at);
-                self.start();
-                self.remember_listening(true);
-            }
-            DesktopAction::StopListening => {
-                if let Some(listener) = &self.listener {
-                    listener.hotkey_status.forget_on_stop();
-                }
-                self.stop();
-                self.remember_listening(false);
-            }
-            DesktopAction::ConfigureShortcuts => {
-                if let Some(listener) = &self.listener {
-                    listener.hotkey_status.configure();
-                }
-            }
-        }
-        Ok(())
     }
 }
 

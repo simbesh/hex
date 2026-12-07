@@ -21,6 +21,7 @@ pub(super) fn entries() -> impl Iterator<Item = (&'static str, &'static str)> {
 
 #[rustfmt::skip]
 const TRANSLATIONS: &[(&str, &str)] = &[
+    ("Update check started", "Güncelleme denetimi başlatıldı"),
     ("macOS isn't letting Hex paste. Add Hex in System Settings > Privacy & Security > System & App Protection Override, then restart Hex.", "macOS, Hex'in yapıştırmasına izin vermiyor. Hex'i Sistem Ayarları > Gizlilik ve Güvenlik > Sistem ve Uygulama Koruması Geçersiz Kılma bölümüne ekleyin, ardından Hex'i yeniden başlatın."),
     ("Windows blocked Hex's paste. Your words are on the clipboard: press Ctrl+V. Security software or an app running as administrator can cause this.", "Windows, Hex'in yapıştırmasını engelledi. Sözleriniz panoda: Ctrl+V tuşlarına basın. Bunun nedeni güvenlik yazılımı veya yönetici olarak çalışan bir uygulama olabilir."),
     ("Sent to", "Gönderildiği yer"),

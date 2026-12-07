@@ -34,6 +34,21 @@ pub(super) const SCENES: &[Scene] = &[
         remote_devices::fixture(ui, true);
     }),
     ("portal", |ui| *ui = portal_fixture()),
+    ("linux-local-update", |ui| {
+        *ui = portal_fixture();
+        ui.build_preview = Some(BuildKind::Local {
+            version: "3.6.1",
+            commit: Some("0123456789abcdef0123456789abcdef01234567"),
+        });
+    }),
+    ("linux-local-update-started", |ui| {
+        *ui = portal_fixture();
+        ui.build_preview = Some(BuildKind::Local {
+            version: "3.6.1",
+            commit: Some("0123456789abcdef0123456789abcdef01234567"),
+        });
+        ui.update_asked = true;
+    }),
     ("portal-mouse", |ui| {
         *ui = portal_fixture();
         ui.settings.dictation_hotkey = HotkeyBinding {
