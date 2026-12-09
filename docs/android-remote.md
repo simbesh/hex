@@ -105,6 +105,27 @@ Turning sync off or forgetting the computer cancels pending work. Switching
 away from Hex as the default keyboard removes Android's background access;
 Android stopping its service also stops observation until it starts again.
 
+### Send selected text
+
+In Android’s text-selection menu, enable Hex Remote in **Manage apps**, then
+choose **Send to computer**. The selected text goes directly to the paired
+computer’s clipboard; it is not pasted into the desktop’s focused app or
+returned as replacement text to the phone app. The keyboard need not be open
+or selected, and automatic clipboard sync can stay off.
+
+**Labs → Transcribe with a computer → Send selected text** controls whether
+Android offers this action. It is enabled by default at the fork owner’s
+request. Pairing and the desktop’s **Labs → Receive clipboard** are required.
+Apps must support Android’s `ACTION_PROCESS_TEXT` selection actions to show it;
+Samsung may also require enabling Hex in its **Manage apps** list.
+
+This is an explicit send of the selection, independent of automatic clipboard
+filtering. Hex reads no clipboard, keeps no selection history, and sends no
+queued or restored requests. It preserves whitespace and leading zeros, limits
+selections to 10,000 UTF-16 units, reports success only after desktop receipt,
+and shows a generic failure without including the selected text. Cancelling
+stops outstanding work, but cannot undo a delivery already accepted by the desktop.
+
 The authenticated endpoint is `POST /remote/clipboard` with
 `Content-Type: text/plain; charset=utf-8` and at most 40,000 bytes. It uses the
 existing paired-device bearer token and the same HTTPS/private-HTTP policy as
