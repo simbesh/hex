@@ -660,6 +660,9 @@ fn rows(ui: &Ui) -> Vec<Row> {
         ..live_text
     });
     rows.push(row(Feature::RemoteDevices, Some(&GLOBE)));
+    if caps.remote_clipboard && ui.platform.wayland {
+        rows.push(row(Feature::RemoteClipboard, None));
+    }
     rows.push(row(Feature::FasterLiveText, None));
     rows.push(row(Feature::FailureNotices, None));
     rows.push(row(Feature::StopPhrase, None));
@@ -1075,6 +1078,7 @@ fn row_key(lab: Lab) -> &'static str {
     };
     match feature {
         Feature::RemoteDevices => "lab-remote-devices",
+        Feature::RemoteClipboard => "lab-remote-clipboard",
         Feature::VoiceFilter => "lab-voice-filter",
         Feature::LiveText => "lab-live-text",
         Feature::FasterLiveText => "lab-faster-live-text",

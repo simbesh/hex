@@ -86,6 +86,8 @@ pub(super) struct Capabilities {
     /// Labs › AirPods direct microphone: direct Linux Bluetooth L2CAP/DoAP
     /// dictation capture without switching A2DP into hands-free call audio.
     pub(super) airpods_direct_capture: bool,
+    /// Clipboard reception has a Wayland adapter; other desktop adapters are pending.
+    pub(super) remote_clipboard: bool,
 }
 
 impl Capabilities {
@@ -111,6 +113,7 @@ impl Capabilities {
         meeting_speaker_names: false,
         meeting_import: false,
         airpods_direct_capture: true,
+        remote_clipboard: true,
     };
 
     pub(super) const MACOS: Self = Self {
@@ -135,6 +138,7 @@ impl Capabilities {
         meeting_speaker_names: true,
         meeting_import: true,
         airpods_direct_capture: false,
+        remote_clipboard: false,
     };
 
     pub(super) const WINDOWS: Self = Self {
@@ -159,6 +163,7 @@ impl Capabilities {
         meeting_speaker_names: true,
         meeting_import: false,
         airpods_direct_capture: false,
+        remote_clipboard: false,
     };
 
     /// This OS's capabilities, with the rows its window host decides.
@@ -935,6 +940,12 @@ impl Difference {
 #[cfg(test)]
 const DIFFERENCES: &[(&str, Difference)] = &[
     (
+        "remote_clipboard",
+        Difference::Pending(
+            "only the Wayland clipboard and Linux notification adapters are implemented",
+        ),
+    ),
+    (
         "calendar",
         Difference::OsPattern("EventKit; there is no cross-platform calendar source"),
     ),
@@ -1019,7 +1030,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 20] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 21] {
         let Self {
             os: _,
             meetings,
@@ -1042,6 +1053,7 @@ impl Capabilities {
             meeting_speaker_names,
             meeting_import,
             airpods_direct_capture,
+            remote_clipboard,
         } = self;
         [
             ("meetings", meetings),
@@ -1064,6 +1076,7 @@ impl Capabilities {
             ("meeting_speaker_names", meeting_speaker_names),
             ("meeting_import", meeting_import),
             ("airpods_direct_capture", airpods_direct_capture),
+            ("remote_clipboard", remote_clipboard),
         ]
     }
 }

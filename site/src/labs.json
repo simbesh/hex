@@ -1013,6 +1013,17 @@
       "title": "Dictate from menu bar"
     },
     {
+      "added": "2026-12-09",
+      "group": "dictation",
+      "groupTitle": "Dictation",
+      "id": "remote-clipboard",
+      "oses": [
+        "linux"
+      ],
+      "summary": "Receive copied text and a notification from paired devices; requires Remote devices and Wayland",
+      "title": "Receive clipboard"
+    },
+    {
       "added": "2026-12-01",
       "group": "dictation",
       "groupTitle": "Dictation",

@@ -84,6 +84,11 @@ const MODEL_CHANGE: &str = "change the transcription model with `hex model use`"
 
 pub(super) const KEYS: &[Key] = &[
     key(
+        "labs.remote_clipboard",
+        Kind::Bool,
+        "Labs: receive text clipboard updates from paired devices on Wayland",
+    ),
+    key(
         "labs.remote_devices",
         Kind::Bool,
         "Labs: transcribe for paired devices; restart Hex after changing the listener",

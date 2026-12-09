@@ -75,3 +75,14 @@ fn remote_devices_show_platform_and_last_use_separately_from_name() {
         assert!(labels.iter().any(|text| text == expected), "{expected}");
     }
 }
+
+#[test]
+fn remote_clipboard_is_opt_in_and_has_light_and_dark_goldens() {
+    let _goldens = Goldens::collect();
+    for dark in [true, false] {
+        let rt = runtime("remote-clipboard", dark, (980.0, 1000.0));
+        assert!(!rt.state.settings.labs.remote_clipboard);
+        assert!(rt.find("lab-remote-clipboard").is_some());
+        check_golden("remote-clipboard", dark, (980.0, 1000.0));
+    }
+}

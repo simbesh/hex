@@ -14,21 +14,22 @@ import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
 
 internal data class RemoteServiceInfo(val version: String, val fork: String, val model: String, val language: String,
-    val modelLoaded: Boolean, val mode: String, val cleanup: Boolean, val transformations: Int, val backend: String, val computeDevice: String)
+    val modelLoaded: Boolean, val mode: String, val cleanup: Boolean, val transformations: Int, val backend: String, val computeDevice: String,
+    val clipboardSupported: Boolean = false, val clipboardEnabled: Boolean = false)
 
 internal class PairingResult(val token: String, val machineId: String, val name: String)
 internal class RemoteTranscript(val text: String, val raw: String)
 
 /** One cancellable operation. No redirects, retry uploads, cookies, cache, proxies or request logging.
  * A failed response is classified without surfacing its body (which could contain dictated text). */
-internal class RemoteClient(private val endpoint: RemoteEndpoint) {
+internal class RemoteClient(private val endpoint: RemoteEndpoint, timeoutSeconds: Long = 120) {
     @Volatile private var cancelled = false
     @Volatile private var call: okhttp3.Call? = null
     private val client = OkHttpClient.Builder()
         .proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .connectTimeout(5, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS).callTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS).callTimeout(timeoutSeconds, TimeUnit.SECONDS)
         .dns(object : Dns {
             override fun lookup(hostname: String): List<java.net.InetAddress> {
                 val addresses = Dns.SYSTEM.lookup(hostname)
@@ -64,8 +65,18 @@ internal class RemoteClient(private val endpoint: RemoteEndpoint) {
                 json.getString("language"), json.getBoolean("modelLoaded"), json.getString("mode"),
                 json.getBoolean("cleanup"), json.getInt("transformations"),
                 json.optString("backend", "").takeUnless { it == "null" }.orEmpty(),
-                json.optString("computeDevice", "").takeUnless { it == "null" }.orEmpty())
+                json.optString("computeDevice", "").takeUnless { it == "null" }.orEmpty(),
+                json.optBoolean("clipboardSupported"), json.optBoolean("clipboardEnabled"))
         } catch (_: Exception) { throw RemoteFailure(RemoteProblem.Response) }
+    }
+
+    fun sendClipboard(token: String, text: String) {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        if (text.isBlank() || text.contains('\u0000') || bytes.size > 40_000) throw RemoteFailure(RemoteProblem.Response)
+        val json = request(Request.Builder().url(endpoint.url.resolve("remote/clipboard")!!)
+            .header("Authorization", "Bearer $token")
+            .post(bytes.toRequestBody("text/plain; charset=utf-8".toMediaType())).build(), pairing = false)
+        if (!json.optBoolean("copied")) throw RemoteFailure(RemoteProblem.Response)
     }
 
     fun transcribe(token: String, pcm: ShortArray, count: Int): RemoteTranscript {

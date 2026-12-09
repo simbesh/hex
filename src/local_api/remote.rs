@@ -39,6 +39,7 @@ use super::{
     read_body_bounded, serve, streams, wait_for_transcript, write_response,
 };
 
+mod clipboard;
 mod completion;
 mod journal;
 mod progress;
@@ -158,6 +159,7 @@ pub(super) fn handle_request(request: HttpRequest, context: &HttpContext) -> Req
             content_length: request.content_length.unwrap_or(0),
             body_prefix: request.body_prefix,
         }),
+        ("POST", "/remote/clipboard") => clipboard::action(request),
         ("POST", "/remote/dictations") => dictation_action(request, query == "progress=1"),
         ("POST", "/remote/transcriptions") => timed::action(request),
         ("GET", "/remote/settings") => RequestAction::Respond(settings::read(&request, context)),
@@ -268,6 +270,10 @@ fn dictation_action(request: HttpRequest, progress: bool) -> RequestAction {
 
 /// What a paired device's request leaves to do once routed.
 pub(super) enum Action {
+    Clipboard {
+        content_length: usize,
+        body_prefix: Vec<u8>,
+    },
     Pair {
         content_length: usize,
         body_prefix: Vec<u8>,
@@ -298,6 +304,10 @@ pub(super) enum Action {
 
 pub(super) fn handle(connection: &mut TcpStream, action: Action, context: &HttpContext) {
     match action {
+        Action::Clipboard {
+            content_length,
+            body_prefix,
+        } => clipboard::receive(connection, content_length, body_prefix, context),
         Action::Pair {
             content_length,
             body_prefix,
