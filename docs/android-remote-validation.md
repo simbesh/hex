@@ -191,3 +191,28 @@ used unchanged; this fork installs or starts no VPN.
   package dry-run. The unchanged fork release workflow passed actionlint.
 - Per Simon's instruction, this refresh is committed locally only: no push,
   PR, installed desktop replacement, or APK publication.
+
+
+## Clipboard sync (2026-12-09)
+
+- Added opt-in Android clipboard sending and a separate desktop Labs receiver,
+  using the existing pairing token and network policy. Tested independently
+  of remote transcription and on-device clipboard history.
+- Android ARM64 and x86_64 debug builds and 546 JVM tests passed, including
+  authenticated UTF-8 delivery, rejected payloads, failure handling and bounded
+  latest-copy delivery. Pairing a computer resets clipboard consent.
+- Desktop validation passed strict Clippy, 139 focused tests including settings,
+  Labs, localization, platform parity and goldens, plus the clipboard handler
+  tests after the native notification adapter change. The 63 site tests passed.
+- An Android 16 emulator paired through the real settings form. After opening
+  and hiding Hex's keyboard, copying multiline Unicode text in a separate test
+  app replaced the Wayland desktop clipboard byte-for-byte. Remote transcription
+  was off and clipboard history was not enabled. Disabling clipboard sync
+  prevented the next copy from changing the desktop clipboard.
+- Verified the native D-Bus notification request and successful receipt after
+  copying. Its title/body contain no clipboard text. The implementation uses
+  D-Bus directly, avoiding a dependency on the external libnotify helper.
+- Inspected Android's new setting and desktop light/dark snapshots. Refreshed
+  the Linux Labs golden and added focused clipboard-control goldens. Emulator
+  preferences were restored and its temporary fixture app removed. Physical
+  phone background/idle behaviour was not exercised in this validation.

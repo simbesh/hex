@@ -976,7 +976,7 @@ fn wait_for_modifiers(
     }
 }
 
-fn run_helper(
+pub(crate) fn run_helper(
     mut command: Command,
     input: &[u8],
     stop: &AtomicBool,

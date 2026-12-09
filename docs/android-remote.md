@@ -83,6 +83,37 @@ view-only; change them on the computer. Older servers without this endpoint
 can still transcribe. Only paired devices can read this summary, and it never
 includes credentials, prompts or vocabulary contents.
 
+## Sync the phone clipboard to the desktop
+
+On a Wayland Linux desktop, enable **Labs → Remote devices** and **Labs →
+Receive clipboard**. On the paired phone, open **Labs → Transcribe with a
+computer** and enable **Sync clipboard to computer**. Both clipboard switches
+start off. Remote transcription itself can remain off once the phone is paired.
+
+While Hex is the phone's selected default keyboard and its keyboard service is
+alive, newly copied plain text is sent even with the keyboard hidden. Clipboard
+history is independent and need not be enabled. Receiving a clip replaces the
+desktop clipboard without typing or pasting into the focused application, then
+shows a Hex notification without the copied text. Linux needs `wl-copy` and a desktop notification service on the session D-Bus;
+other desktop adapters are not implemented yet.
+
+Sensitive-marked clips, Hex's own copies, password/no-learning fields, blank
+text, URI-only clips and text over 10,000 UTF-16 units are skipped. Sync stores
+no clips, sends no existing clipboard when enabled, and never replays an offline
+backlog. At most one upload and the latest pending copy are held in memory.
+Turning sync off or forgetting the computer cancels pending work. Switching
+away from Hex as the default keyboard removes Android's background access;
+Android stopping its service also stops observation until it starts again.
+
+The authenticated endpoint is `POST /remote/clipboard` with
+`Content-Type: text/plain; charset=utf-8` and at most 40,000 bytes. It uses the
+existing paired-device bearer token and the same HTTPS/private-HTTP policy as
+transcription. Success is `{copied: true, notified: boolean}`; notification
+failure does not undo a successful copy. `/remote/settings` reports
+`clipboardSupported` and `clipboardEnabled`. Text never enters Hex event logs
+or transcription history. Older desktop builds reject the new endpoint without
+affecting transcription.
+
 ## Build Android
 
 Use JDK 21 and an Android SDK with platform 36, NDK 27.2.12479018 and CMake

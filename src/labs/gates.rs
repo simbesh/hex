@@ -804,3 +804,8 @@ pub fn microphone_linger() -> Option<std::time::Duration> {
 pub fn remote_devices() -> bool {
     feature_on(Feature::RemoteDevices)
 }
+
+/// Clipboard reception is separately opt-in and stops immediately when either lab is off.
+pub fn remote_clipboard() -> bool {
+    remote_devices() && feature_on(Feature::RemoteClipboard)
+}

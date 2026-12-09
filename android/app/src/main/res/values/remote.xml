@@ -48,4 +48,8 @@
     <string name="remote_details_unsupported">This server does not provide settings. You can still dictate.</string>
     <string name="remote_compute">Compute device</string>
     <string name="remote_device_name">Device name</string>
+    <string name="remote_clipboard">Sync clipboard to computer</string>
+    <string name="remote_clipboard_detail">Automatically send newly copied text to your paired computer while Hex is your default keyboard, even when the keyboard is hidden. Sensitive clips are skipped. Clipboard history is not required.</string>
+    <string name="remote_clipboard_unsupported">Update desktop Hex and use a Wayland desktop to receive clipboard text.</string>
+    <string name="remote_clipboard_enable_desktop">On your computer, enable Labs → Receive clipboard.</string>
 </resources>

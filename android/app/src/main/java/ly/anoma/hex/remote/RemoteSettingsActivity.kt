@@ -54,6 +54,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
     var deviceName by remember { mutableStateOf(RemoteDeviceName.current(context)) }
     var metadata by remember { mutableStateOf(store.metadata()) }
     var enabled by remember { mutableStateOf(store.enabled) }
+    var clipboardSync by remember { mutableStateOf(store.clipboardSync) }
     var fallback by remember { mutableStateOf(store.fallback) }
     val initial = remember(link) { link?.let(RemoteEndpoint::pairingLink) }
     var showPairing by remember { mutableStateOf(metadata == null || initial != null) }
@@ -73,7 +74,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
         scope.launch {
             infoBusy = true; infoError = null; info = null
             try {
-                val target = store.selection() ?: throw RemoteFailure(RemoteProblem.NotPaired)
+                val target = store.pairedTarget() ?: throw RemoteFailure(RemoteProblem.NotPaired)
                 val client = RemoteClient(RemoteEndpoint.parse(target.address, target.allowHttp))
                 operation = client
                 info = withContext(Dispatchers.IO) { client.serviceInfo(target.token) }
@@ -82,7 +83,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
             finally { operation = null; infoBusy = false }
         }
     }
-    LaunchedEffect(metadata, enabled) { if (metadata != null && enabled) refreshInfo() }
+    LaunchedEffect(metadata) { if (metadata != null) refreshInfo() }
 
     DisposableEffect(Unit) { onDispose { operation?.cancel() } }
     val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -109,7 +110,15 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                 Entry(stringResource(R.string.remote_server_controls), value = "", titleLines = 3)
                 Rule()
                 Action(stringResource(R.string.remote_forget)) {
-                    store.forget(); metadata = null; enabled = false; address = ""; code = ""; showPairing = true
+                    store.forget(); clipboardSync = false; metadata = null; enabled = false; address = ""; code = ""; showPairing = true
+                }
+            }
+            Card {
+                Toggle(stringResource(R.string.remote_clipboard), stringResource(R.string.remote_clipboard_detail), clipboardSync,
+                    noteLines = Int.MAX_VALUE) { clipboardSync = it; store.clipboardSync = it }
+                info?.let { service ->
+                    if (!service.clipboardSupported) Label(stringResource(R.string.remote_clipboard_unsupported), muted = true, lines = Int.MAX_VALUE)
+                    else if (!service.clipboardEnabled) Label(stringResource(R.string.remote_clipboard_enable_desktop), muted = true, lines = Int.MAX_VALUE)
                 }
             }
             Card {
@@ -127,7 +136,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                     Entry(stringResource(R.string.remote_version), service.version + service.fork.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), value = "", noteLines = 3)
                 }
                 infoError?.let { Label(stringResource(messageFor(it)), lines = Int.MAX_VALUE) }
-                if (!infoBusy && enabled) Action(stringResource(R.string.remote_refresh), refreshInfo)
+                if (!infoBusy) Action(stringResource(R.string.remote_refresh), refreshInfo)
                 Label(stringResource(R.string.remote_read_only), muted = true, lines = Int.MAX_VALUE)
             }
         } else {
@@ -171,7 +180,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
                                 val paired = withContext(Dispatchers.IO) { client.pair(code, deviceName.trim()) }
                                 ensureActive()
                                 withContext(Dispatchers.IO) { store.save(endpoint, paired) }
-                                metadata = store.metadata(); code = ""; showPairing = false
+                                metadata = store.metadata(); clipboardSync = store.clipboardSync; code = ""; showPairing = false
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (error: RemoteFailure) { if (error.problem != RemoteProblem.Cancelled) problem = error.problem }
                             finally { operation = null; busy = false }

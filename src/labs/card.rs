@@ -8,6 +8,7 @@ impl Feature {
     /// The card's title.
     pub const fn title(self) -> &'static str {
         match self {
+            Self::RemoteClipboard => "Receive clipboard",
             Self::RemoteDevices => "Remote devices",
             Self::VoiceFilter => "Voice Filter",
             Self::LiveText => "Live text",
@@ -124,6 +125,9 @@ impl Feature {
     /// The card's one line, under its title.
     pub const fn summary(self) -> &'static str {
         match self {
+            Self::RemoteClipboard => {
+                "Receive copied text and a notification from paired devices; requires Remote devices and Wayland"
+            }
             Self::RemoteDevices => "Transcribe for your other devices",
             Self::VoiceFilter => "A Hex Microphone other apps can pick, with live voice filters",
             Self::LiveText => {

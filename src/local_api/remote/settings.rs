@@ -35,6 +35,8 @@ pub(super) fn read(request: &HttpRequest, _context: &HttpContext) -> HttpRespons
             "cleanup": cleanup,
             "transformations": transformations,
             "processingLocation": "server",
+            "clipboardSupported": super::clipboard::supported(),
+            "clipboardEnabled": super::clipboard::supported() && crate::labs::remote_clipboard(),
         }),
     )
 }

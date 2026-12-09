@@ -219,6 +219,9 @@ class HexKeyboard : InputMethodService() {
         read = ::keepClip, forget = { ClipboardHistory.deleteAll(this) })
     /** A field is open: copies made in a password field, or one that asks not to be learned from, are not kept. */
     private var inField = false
+    private val remoteClipboard by lazy { ly.anoma.hex.remote.RemoteClipboard(this) {
+        inField && (engine.secure || !engine.learnsTyping)
+    } }
     private fun keepClip() = ClipboardHistory.copied(this, clipboard.primaryClipDescription, { clipboard.primaryClip },
         secureField = inField && engine.secure, noLearning = inField && !engine.learnsTyping)
     private val clipUpdates = Handler(Looper.getMainLooper())
@@ -242,6 +245,7 @@ class HexKeyboard : InputMethodService() {
         // The lab off is the keyboard it always was: never touch the system's subtype list for it.
         if (feedback.voiceOnly) VoiceOnly.setEnabled(this, true)
         clipKeeper.sync()
+        remoteClipboard.start()
         ClipboardHistory.changed = { clipUpdates.post(refreshClips) }
         refreshClips.run()
     }
@@ -741,6 +745,7 @@ class HexKeyboard : InputMethodService() {
         contentResolver.unregisterContentObserver(dictionaryChanged); words.shutdownNow()
         viewing = false; watchClipboard()
         clipKeeper.stop()
+        remoteClipboard.stop()
         ClipboardHistory.changed = null; clipUpdates.removeCallbacks(refreshClips)
         bar?.removeCallbacks(pendingLeave)
         view?.cancelGestures(); view = null; bar = null; engine.surface = null; capture.close(); super.onDestroy()

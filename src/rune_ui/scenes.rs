@@ -33,6 +33,11 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = portal_fixture();
         remote_devices::fixture(ui, true);
     }),
+    ("remote-clipboard", |ui| {
+        *ui = portal_fixture();
+        ui.labs_open = true;
+        ui.lab_store.search.text = "Receive clipboard".into();
+    }),
     ("portal", |ui| *ui = portal_fixture()),
     ("linux-local-update", |ui| {
         *ui = portal_fixture();

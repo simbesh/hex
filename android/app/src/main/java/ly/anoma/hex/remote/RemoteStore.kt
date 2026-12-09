@@ -18,6 +18,9 @@ internal class RemoteStore(context: Context) {
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", false)
         set(value) { prefs.edit().putBoolean("enabled", value).apply() }
+    var clipboardSync: Boolean
+        get() = prefs.getBoolean("clipboardSync", false)
+        set(value) { prefs.edit().putBoolean("clipboardSync", value).apply() }
     var fallback: Boolean
         get() = prefs.getBoolean("fallback", true)
         set(value) { prefs.edit().putBoolean("fallback", value).apply() }
@@ -28,6 +31,12 @@ internal class RemoteStore(context: Context) {
 
     fun selection(): RemoteTarget? {
         if (!enabled) return null
+        return pairedTarget()
+    }
+
+    fun clipboardSelection(): RemoteTarget? = if (clipboardSync) pairedTarget() else null
+
+    fun pairedTarget(): RemoteTarget? {
         val saved = record() ?: return null
         val token = runCatching {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -47,11 +56,11 @@ internal class RemoteStore(context: Context) {
             val json = JSONObject().put("address", endpoint.url.toString()).put("machineId", paired.machineId)
                 .put("name", paired.name).put("allowHttp", endpoint.allowHttp)
                 .put("iv", encode(cipher.iv)).put("token", encode(encrypted))
-            if (!prefs.edit().putString("paired", json.toString()).commit()) throw RemoteFailure(RemoteProblem.Storage)
+            if (!prefs.edit().putString("paired", json.toString()).putBoolean("clipboardSync", false).commit()) throw RemoteFailure(RemoteProblem.Storage)
         } catch (_: Exception) { throw RemoteFailure(RemoteProblem.Storage) }
     }
 
-    fun forget() { prefs.edit().remove("paired").putBoolean("enabled", false).apply() }
+    fun forget() { prefs.edit().remove("paired").putBoolean("enabled", false).putBoolean("clipboardSync", false).apply() }
     private fun record() = runCatching { prefs.getString("paired", null)?.let(::JSONObject) }.getOrNull()
     private fun key(): SecretKey = synchronized(KEY_LOCK) {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

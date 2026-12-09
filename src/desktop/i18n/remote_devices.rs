@@ -2,6 +2,11 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
+    ("Receive clipboard", ["Odbieraj schowek", "接收剪贴板", "クリップボードを受信", "Zwischenablage empfangen", "Recibir portapapeles", "Отримувати буфер обміну"]),
+    ("Receive copied text and a notification from paired devices; requires Remote devices and Wayland", ["Odbieraj skopiowany tekst i powiadomienie ze sparowanych urządzeń; wymaga Urządzeń zdalnych i Wayland", "接收配对设备复制的文本并显示通知；需要远程设备和 Wayland", "ペアリング済みデバイスのコピーしたテキストを受信して通知します。リモートデバイスと Wayland が必要です", "Kopierten Text von gekoppelten Geräten mit Benachrichtigung empfangen; benötigt Entfernte Geräte und Wayland", "Recibe texto copiado y una notificación de dispositivos emparejados; requiere Dispositivos remotos y Wayland", "Отримуйте скопійований текст і сповіщення зі сполучених пристроїв; потрібні Віддалені пристрої та Wayland"]),
+    ("Clipboard received", ["Odebrano schowek", "已接收剪贴板", "クリップボードを受信しました", "Zwischenablage empfangen", "Portapapeles recibido", "Буфер обміну отримано"]),
+    ("Copied text from your paired device is ready to paste", ["Skopiowany tekst ze sparowanego urządzenia jest gotowy do wklejenia", "配对设备复制的文本已可粘贴", "ペアリング済みデバイスでコピーしたテキストを貼り付けられます", "Kopierter Text von deinem gekoppelten Gerät ist zum Einfügen bereit", "El texto copiado de tu dispositivo emparejado está listo para pegar", "Скопійований текст зі сполученого пристрою готовий до вставлення"]),
+
     ("Remote devices", ["Urządzenia zdalne", "远程设备", "リモートデバイス", "Entfernte Geräte", "Dispositivos remotos", "Віддалені пристрої"]),
     ("Transcribe for your other devices", ["Transkrybuj dla innych swoich urządzeń", "为你的其他设备转录", "他のデバイスの音声を文字起こし", "Für deine anderen Geräte transkribieren", "Transcribe para tus otros dispositivos", "Транскрибуйте для інших своїх пристроїв"]),
     ("Unofficial fork", ["Nieoficjalny fork", "非官方分支", "非公式フォーク", "Inoffizieller Fork", "Fork no oficial", "Неофіційний форк"]),
@@ -32,6 +37,11 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
+    ("Receive clipboard", "Recevoir le presse-papiers"),
+    ("Receive copied text and a notification from paired devices; requires Remote devices and Wayland", "Recevez le texte copié et une notification des appareils associés ; nécessite Appareils distants et Wayland"),
+    ("Clipboard received", "Presse-papiers reçu"),
+    ("Copied text from your paired device is ready to paste", "Le texte copié depuis votre appareil associé est prêt à être collé"),
+
     ("Remote devices", "Appareils distants"),
     ("Transcribe for your other devices", "Transcrire pour vos autres appareils"),
     ("Unofficial fork", "Fork non officiel"),
@@ -58,6 +68,11 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
+    ("Receive clipboard", "Receber área de transferência"),
+    ("Receive copied text and a notification from paired devices; requires Remote devices and Wayland", "Receba texto copiado e uma notificação de dispositivos pareados; requer Dispositivos remotos e Wayland"),
+    ("Clipboard received", "Área de transferência recebida"),
+    ("Copied text from your paired device is ready to paste", "O texto copiado do dispositivo pareado está pronto para colar"),
+
     ("Remote devices", "Dispositivos remotos"),
     ("Transcribe for your other devices", "Transcreva para seus outros dispositivos"),
     ("Unofficial fork", "Fork não oficial"),
@@ -84,6 +99,11 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
+    ("Receive clipboard", "Получать буфер обмена"),
+    ("Receive copied text and a notification from paired devices; requires Remote devices and Wayland", "Получайте скопированный текст и уведомление от сопряжённых устройств; нужны Удалённые устройства и Wayland"),
+    ("Clipboard received", "Буфер обмена получен"),
+    ("Copied text from your paired device is ready to paste", "Скопированный текст с сопряжённого устройства готов к вставке"),
+
     ("Remote devices", "Удалённые устройства"),
     ("Transcribe for your other devices", "Расшифровка для других ваших устройств"),
     ("Unofficial fork", "Неофициальный форк"),
@@ -110,6 +130,11 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
+    ("Receive clipboard", "Vágólap fogadása"),
+    ("Receive copied text and a notification from paired devices; requires Remote devices and Wayland", "Másolt szöveg és értesítés fogadása párosított eszközökről; Távoli eszközök és Wayland szükséges"),
+    ("Clipboard received", "Vágólap fogadva"),
+    ("Copied text from your paired device is ready to paste", "A párosított eszközről másolt szöveg beilleszthető"),
+
     ("Remote devices", "Távoli eszközök"),
     ("Transcribe for your other devices", "Átírás a többi eszköz számára"),
     ("Unofficial fork", "Nem hivatalos fork"),
@@ -136,6 +161,11 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const TURKISH: &[(&str, &str)] = &[
+    ("Receive clipboard", "Panoyu al"),
+    ("Receive copied text and a notification from paired devices; requires Remote devices and Wayland", "Eşleştirilmiş cihazlardan kopyalanan metni ve bildirimi alın; Uzak cihazlar ve Wayland gerekir"),
+    ("Clipboard received", "Pano alındı"),
+    ("Copied text from your paired device is ready to paste", "Eşleştirilmiş cihazınızdan kopyalanan metin yapıştırılmaya hazır"),
+
     ("Remote devices", "Uzak cihazlar"),
     ("Transcribe for your other devices", "Diğer cihazlarınız için yazıya dökün"),
     ("Unofficial fork", "Resmî olmayan çatallama"),

@@ -22,6 +22,36 @@ class RemoteClientTest {
         try { run(); fail("Expected $problem") } catch (error: RemoteFailure) { assertEquals(problem, error.problem) }
     }
 
+    @Test fun `clipboard sends exact UTF8 text with paired authentication`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"copied":true,"notified":true}"""))
+            val text = "  Hello 👋\n世界\t "
+            client(server).sendClipboard(token, text)
+            val request = server.takeRequest(1, TimeUnit.SECONDS)!!
+            assertEquals("/remote/clipboard", request.path)
+            assertEquals("Bearer $token", request.getHeader("Authorization"))
+            assertEquals("text/plain; charset=utf-8", request.getHeader("Content-Type"))
+            assertEquals(text, request.body.readUtf8())
+        }
+    }
+    @Test fun `clipboard rejects failed receipt and does not retry revoked tokens`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(401))
+            failed(RemoteProblem.NotPaired) { client(server).sendClipboard(token, "hello") }
+            assertEquals(1, server.requestCount)
+            server.enqueue(MockResponse().setBody("{}"))
+            failed(RemoteProblem.Response) { client(server).sendClipboard(token, "hello") }
+        }
+    }
+    @Test fun `clipboard refuses oversized and blank payloads before connecting`() {
+        MockWebServer().use { server ->
+            for (text in listOf(" \n", "a".repeat(40_001), "a\u0000b")) {
+                failed(RemoteProblem.Response) { client(server).sendClipboard(token, text) }
+            }
+            assertEquals(0, server.requestCount)
+        }
+    }
+
     @Test fun `pairing matches the desktop protocol and accepts its revocable token`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"token":"$token","machineId":"test-machine","machineLabel":"Test computer"}"""))

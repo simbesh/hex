@@ -8,6 +8,9 @@ impl Feature {
     /// its translated row.
     pub const fn description(self) -> &'static str {
         match self {
+            Self::RemoteClipboard => {
+                "Receive copied text and a notification from paired devices; requires Remote devices and Wayland"
+            }
             Self::RemoteDevices => "Transcribe for your other devices",
             Self::VoiceFilter => {
                 "A Hex Microphone other apps can pick, with live voice filters (its own pane)"
