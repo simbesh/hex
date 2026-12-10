@@ -183,6 +183,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val clipboardHistorySize = remember(revision) { typing.clipboardHistorySize }
     val clipboardHistory = remember(revision) { typing.clipboardHistory }
     val offerCopied = remember(revision) { typing.offerCopied }
+    val pasteCopiedImages = remember(revision) { typing.pasteCopiedImages }
     val smartQuotes = remember(revision) { typing.smartQuotes }
     val swipeDeleteLetters = remember(revision) { typing.swipeDeleteLetters }
     val spaceHoldCursor = remember(revision) { typing.spaceHoldCursor }
@@ -733,6 +734,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 // Labs › Keyboard › Offer what I just copied: reads only what Clipboard history keeps.
                                 Toggle(stringResource(R.string.offer_copied), stringResource(R.string.offer_copied_detail),
                                     offerCopied, noteLines = Int.MAX_VALUE) { typing.offerCopied = it }
+                                Rule()
+                                Toggle(stringResource(R.string.paste_copied_images), stringResource(R.string.paste_copied_images_detail),
+                                    pasteCopiedImages, noteLines = Int.MAX_VALUE) { typing.pasteCopiedImages = it }
                                 Rule()
                                 Toggle(stringResource(R.string.password_manager_suggestions),
                                     stringResource(R.string.password_manager_suggestions_detail),

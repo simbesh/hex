@@ -107,6 +107,8 @@
     <string name="keyboard_menu_feedback">Typing feedback</string>
     <string name="keyboard_menu_accents">More characters</string>
     <string name="keyboard_menu_clipboard">Clipboard</string>
+    <string name="keyboard_paste_image">Paste copied image</string>
+    <string name="keyboard_paste_image_failed">Couldn’t paste the image</string>
     <string name="keyboard_paste_copied">Paste “%1$s”</string>
     <string name="keyboard_menu_volume">Volume</string>
     <string name="keyboard_clipboard_empty">Text you copy appears here</string>
