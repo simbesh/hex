@@ -190,30 +190,34 @@ class HexKeyboard : InputMethodService() {
     private val clipboardPaster by lazy { ClipboardPaster(this, clipboard) }
     internal val clipboardPreview get() = clipboardPreviews.preview
     private var hasClip = false
-    private val clipboardChanged = ClipboardManager.OnPrimaryClipChangedListener {
-        hasClip = clipboard.hasPrimaryClip()
-        refreshClipboardPreview()
-        engine.clipboardChanged()
-    }
+    private var savedPaste: ClipboardEntry? = null
+    private val clipboardChanged = ClipboardManager.OnPrimaryClipChangedListener { refreshClipboard() }
     private var viewing = false
     private var watchingClipboard = false
-    private fun refreshClipboardPreview() {
-        val allowed = viewing && inField && bar == null && !engine.secure
+
+    private fun refreshClipboard() {
+        val oldClip = hasClip
+        val oldSaved = savedPaste
+        hasClip = watchingClipboard && clipboard.hasPrimaryClip()
+        val allowed = watchingClipboard && inField && !engine.secure
+        savedPaste = if (allowed && !hasClip && feedback.clipboardHistory)
+            ClipboardRules.latestCopy(ClipboardHistory.items(this)) else null
         clipboardPreviews.refresh(images = allowed && (feedback.pasteCopiedImages || feedback.keyboardTools),
-            text = allowed && engine.learnsTyping && feedback.keyboardTools && feedback.offerCopied)
+            text = allowed && feedback.keyboardTools && feedback.offerCopied, saved = savedPaste)
+        if (oldClip != hasClip || oldSaved?.content != savedPaste?.content) engine.clipboardChanged()
     }
+
     private fun watchClipboard() {
         val watch = viewing && bar == null && (feedback.keyboardTools || feedback.pasteCopiedImages)
         if (watch != watchingClipboard) {
             watchingClipboard = watch
-            if (watch) {
-                hasClip = clipboard.hasPrimaryClip()
-                clipboard.addPrimaryClipChangedListener(clipboardChanged)
-            } else clipboard.removePrimaryClipChangedListener(clipboardChanged)
+            if (watch) clipboard.addPrimaryClipChangedListener(clipboardChanged)
+            else clipboard.removePrimaryClipChangedListener(clipboardChanged)
         }
-        refreshClipboardPreview()
+        refreshClipboard()
     }
-    internal fun hasClipboard() = if (watchingClipboard) hasClip else clipboard.hasPrimaryClip()
+
+    internal fun hasPasteContent() = if (watchingClipboard) hasClip || savedPaste != null else clipboard.hasPrimaryClip()
     internal val previewAllowed get() = !engine.secure
 
     // Labs › Keyboard › Clipboard history: while the lab is on, every copy is looked at as Android announces it,
@@ -232,7 +236,10 @@ class HexKeyboard : InputMethodService() {
     private fun keepClip() = ClipboardHistory.copied(this, clipboard.primaryClipDescription, { clipboard.primaryClip },
         secureField = inField && engine.secure, noLearning = inField && !engine.learnsTyping, keepImages = feedback.pasteCopiedImages)
     private val clipUpdates = Handler(Looper.getMainLooper())
-    private val refreshClips = Runnable { view?.clipboardHistoryChanged() }
+    private val refreshClips = Runnable {
+        if (watchingClipboard && !hasClip) refreshClipboard()
+        view?.clipboardHistoryChanged()
+    }
     internal fun pasteSavedClipboard(content: ClipboardContent) = clipboardPaster.pasteSaved(content)
 
     override fun onCreate() {
@@ -467,13 +474,12 @@ class HexKeyboard : InputMethodService() {
     internal fun dismissClipboardPreview() { clipboardPreview?.let(clipboardPreviews::dismiss) }
 
     internal fun pasteClipboard() {
-        val preview = clipboardPreview
-        if (preview != null && !clipboardPreviews.isCurrent(preview)) {
-            refreshClipboardPreview()
-            return
-        }
-        clipboardPaster.pasteCurrent(preview)
-        preview?.let(clipboardPreviews::dismiss)
+        val shown = clipboardPreview
+        val saved = savedPaste?.content
+        refreshClipboard()
+        if ((shown != null && shown != clipboardPreview) || saved != savedPaste?.content) return
+        if (saved != null) clipboardPaster.pasteSaved(saved)
+        else clipboardPaster.pasteCurrent(clipboardPreview)
     }
 
     /** The strip's Settings tool: Hex opens on its Keyboard page, not Home. */

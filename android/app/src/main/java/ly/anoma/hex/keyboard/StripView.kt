@@ -406,11 +406,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val busy = !idle || choosing || show || chips || undo || noted || (hint != holdHint && !passwordHint)
         val tools = KeyboardTools.tools(enabled = toolsEnabled, busy = busy, secure = { ime.engine.secure },
             emoji = { ime.engine.emojiAvailable }, canUndo = { ime.engine.canUndoAutocorrection },
-            clipboard = { ime.hasClipboard() }, history = { ime.feedback.clipboardHistory })
+            clipboard = { ime.hasPasteContent() }, history = { ime.feedback.clipboardHistory })
         val preview = if (ime.engine.secure) null else ime.clipboardPreview
         val pasteInTools = StripTool.Paste in tools
         val pasteBesideWords = !pasteInTools && idle && !choosing && !spoken && !noted && !undo && !chips &&
-            ((show && toolsEnabled && ime.hasClipboard()) || preview is ClipboardPreview.Image)
+            ((show && toolsEnabled) || preview is ClipboardPreview.Image)
+        val canPasteBesideWords = pasteBesideWords && (preview != null || ime.hasPasteContent())
         noticeRow.visibility = if (noted) VISIBLE else GONE
         undoBox.visibility = if (undo) VISIBLE else GONE
         // A note that came with text ("Stopped at 1 minute") shares the line with Undo, which then takes only its width,
@@ -447,7 +448,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         toolsRow.visibility = if (tools.isNotEmpty()) VISIBLE else GONE
         toolEmoji.visibility = if (StripTool.Emoji in tools) VISIBLE else GONE
         toolPaste.draw(pasteInTools, preview, iconWidth = 40)
-        suggestionPaste.draw(pasteBesideWords, preview, iconWidth = 44)
+        suggestionPaste.draw(pasteBesideWords, preview, iconWidth = 44, enabled = canPasteBesideWords)
         toolSettings.visibility = if (StripTool.Settings in tools) VISIBLE else GONE
         toolClipboard.visibility = if (StripTool.Clipboard in tools) VISIBLE else GONE
         toolUndo.visibility = if (StripTool.Undo in tools) VISIBLE else GONE
@@ -584,9 +585,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             setOnClickListener { host.flushRollover(); ime.pasteClipboard() }
         }
 
-        fun draw(shown: Boolean, preview: ClipboardPreview?, iconWidth: Int) {
+        fun draw(shown: Boolean, preview: ClipboardPreview?, iconWidth: Int, enabled: Boolean = true) {
             val item = if (shown) preview else null
             visibility = if (shown) VISIBLE else GONE
+            isEnabled = enabled
+            alpha = if (enabled) 1f else 0.45f
             iconView.visibility = if (item == null) VISIBLE else GONE
             thumbnail.visibility = if (item is ClipboardPreview.Image) VISIBLE else GONE
             excerpt.visibility = if (item is ClipboardPreview.Text) VISIBLE else GONE

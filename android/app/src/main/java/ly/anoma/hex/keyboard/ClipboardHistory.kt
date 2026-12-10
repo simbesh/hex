@@ -64,6 +64,8 @@ internal object ClipboardRules {
 
     fun current(items: List<ClipboardEntry>, limit: Int = RECENT): List<ClipboardEntry> = ordered(items, limit)
 
+    fun latestCopy(items: List<ClipboardEntry>): ClipboardEntry? = items.maxByOrNull { it.copiedAt }
+
     /** A successful paste refreshes recency without making the item a new copy. */
     fun pasted(items: List<ClipboardEntry>, content: ClipboardContent, now: Long, limit: Int = RECENT): List<ClipboardEntry> {
         if (items.none { it.content == content }) return items

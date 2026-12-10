@@ -257,7 +257,7 @@
     <string name="paste_copied_images">粘贴复制的图片</string>
     <string name="paste_copied_images_detail">键盘工具关闭时也显示图片预览。开启剪贴板历史记录后，会在这台手机上保存复制的图片，以供稍后使用。</string>
     <string name="offer_copied">提供刚复制的内容</string>
-    <string name="offer_copied_detail">开启键盘工具后，粘贴按钮会预览最近复制的文字，最多显示 2 分钟。点按即可粘贴，长按隐藏预览。</string>
+    <string name="offer_copied_detail">开启键盘工具后，粘贴按钮会预览复制的文字。点按即可粘贴，长按隐藏预览。</string>
     <string name="password_manager_suggestions">密码管理器建议</string>
     <string name="password_manager_suggestions_detail">在建议栏中显示自动填充服务提供的登录信息、验证码和卡片</string>
     <string name="voice_only_mode">仅语音模式</string>

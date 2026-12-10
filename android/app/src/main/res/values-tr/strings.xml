@@ -262,7 +262,7 @@
     <string name="paste_copied_images">Kopyalanan görselleri yapıştır</string>
     <string name="paste_copied_images_detail">Klavye araçları kapalıyken bile görsel önizlemelerini gösterir. Pano geçmişi açıksa kopyalanan görselleri daha sonra kullanmak için bu telefonda saklar.</string>
     <string name="offer_copied">Az önce kopyaladığımı öner</string>
-    <string name="offer_copied_detail">Klavye araçları açıkken Yapıştır düğmesi, son kopyalanan metni 2 dakikaya kadar gösterir. Yapıştırmak için dokunun, önizlemeyi gizlemek için basılı tutun.</string>
+    <string name="offer_copied_detail">Klavye araçları açıkken Yapıştır düğmesi, kopyalanan metni önizler. Yapıştırmak için dokunun, önizlemeyi gizlemek için basılı tutun.</string>
     <string name="password_manager_suggestions">Parola yöneticisi önerileri</string>
     <string name="password_manager_suggestions_detail">Otomatik doldurma hizmetinizdeki girişleri, kodları ve kartları öneri şeridinde gösterir</string>
     <string name="voice_only_mode">Yalnızca ses modu</string>

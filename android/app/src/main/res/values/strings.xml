@@ -285,7 +285,7 @@
     <string name="paste_copied_images">Paste copied images</string>
     <string name="paste_copied_images_detail">Show image previews even when Keyboard tools is off. With Clipboard history on, keep copied images on this phone for later.</string>
     <string name="offer_copied">Offer what I just copied</string>
-    <string name="offer_copied_detail">With Keyboard tools on, the Paste button previews recently copied text for up to 2 minutes. Tap to paste or hold to hide the preview.</string>
+    <string name="offer_copied_detail">With Keyboard tools on, the Paste button previews copied text. Tap to paste or hold to hide the preview.</string>
     <string name="password_manager_suggestions">Password manager suggestions</string>
     <string name="password_manager_suggestions_detail">Show logins, codes and cards from your autofill service in the suggestion strip</string>
     <string name="voice_only_mode">Voice-only mode</string>
