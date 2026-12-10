@@ -181,8 +181,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var shiftedWords: Boolean
         get() = prefs.getBoolean(SHIFTED_WORDS, false)
         set(value) { prefs.edit().putBoolean(SHIFTED_WORDS, value).apply() }
-    /** Labs › Keyboard › Clipboard history: the last texts copied, kept on this phone and offered in the Hex menu
-     * ([ly.anoma.hex.keyboard.ClipboardHistory]). Off by default; off, the clipboard is never read for it. */
+    /** Labs › Keyboard › Clipboard history: copied text and eligible images kept on this phone. Off by default. */
     var clipboardHistory: Boolean
         get() = prefs.getBoolean(CLIPBOARD_HISTORY, false)
         set(value) { prefs.edit().putBoolean(CLIPBOARD_HISTORY, value).apply() }
@@ -191,12 +190,11 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
             .takeIf { it in ClipboardRules.SIZES } ?: ClipboardRules.RECENT
         set(value) { prefs.edit().putInt(CLIPBOARD_HISTORY_SIZE,
             value.takeIf { it in ClipboardRules.SIZES } ?: ClipboardRules.RECENT).apply() }
-    /** Labs › Keyboard › Offer what I just copied: with Clipboard history and Keyboard tools on, the text copied in the
-     * last 2 minutes shows once as a chip in the tools' place ([ly.anoma.hex.keyboard.JustCopied], #3188). Off by default. */
+    /** Labs › Keyboard › Offer what I just copied: show recently copied text on the Paste button. Off by default. */
     var offerCopied: Boolean
         get() = prefs.getBoolean(OFFER_COPIED, false)
         set(value) { prefs.edit().putBoolean(OFFER_COPIED, value).apply() }
-    /** Labs › Keyboard › Paste copied images: preview the current image in compatible fields. Off by default. */
+    /** Labs › Keyboard › Paste copied images: allow standalone previews and opt into saving images with Clipboard history. */
     var pasteCopiedImages: Boolean
         get() = prefs.getBoolean(PASTE_COPIED_IMAGES, false)
         set(value) { prefs.edit().putBoolean(PASTE_COPIED_IMAGES, value).apply() }
