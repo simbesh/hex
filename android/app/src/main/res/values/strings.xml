@@ -282,6 +282,8 @@
     <string name="adaptive_touch_reset_action">Reset</string>
     <string name="clipboard_history">Clipboard history</string>
     <string name="clipboard_history_detail">Keeps copied text on this phone without time expiry, up to your history size plus 20 pinned texts. Skips sensitive text. Turning it off deletes everything.</string>
+    <string name="paste_copied_images">Paste copied images</string>
+    <string name="paste_copied_images_detail">Show a thumbnail of a recently copied image above the keys in apps that accept images. Tap it to paste.</string>
     <string name="offer_copied">Offer what I just copied</string>
     <string name="offer_copied_detail">With Clipboard history and Keyboard tools on, a text copied in the last 2 minutes shows once in the strip of an empty field. Tap it to type it, or ✕ to hide it.</string>
     <string name="password_manager_suggestions">Password manager suggestions</string>

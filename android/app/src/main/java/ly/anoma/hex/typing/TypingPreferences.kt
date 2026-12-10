@@ -196,6 +196,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var offerCopied: Boolean
         get() = prefs.getBoolean(OFFER_COPIED, false)
         set(value) { prefs.edit().putBoolean(OFFER_COPIED, value).apply() }
+    /** Labs › Keyboard › Paste copied images: preview the current image in compatible fields. Off by default. */
+    var pasteCopiedImages: Boolean
+        get() = prefs.getBoolean(PASTE_COPIED_IMAGES, false)
+        set(value) { prefs.edit().putBoolean(PASTE_COPIED_IMAGES, value).apply() }
     /** Labs › Keyboard › Password manager suggestions: Android's inline autofill suggestions in the
      * strip, off by default. Hex shows the service's own chips and never reads them. */
     var passwordManagerSuggestions: Boolean
@@ -318,6 +322,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val CLIPBOARD_HISTORY_SIZE = "clipboardHistorySize"
         const val CLIPBOARD_HISTORY = "clipboardHistory"
         const val OFFER_COPIED = "offerCopied"
+        const val PASTE_COPIED_IMAGES = "pasteCopiedImages"
         const val VOICE_ONLY = "voiceOnly"
         const val VOICE_BAR_FROM_MENU = "voiceBarFromMenu"
         const val HEIGHT = "keyboardHeight"

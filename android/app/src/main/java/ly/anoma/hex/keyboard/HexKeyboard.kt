@@ -2,6 +2,7 @@ package ly.anoma.hex.keyboard
 
 import android.Manifest
 import android.content.ClipboardManager
+import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -27,8 +28,11 @@ import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputContentInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodSubtype
+import android.widget.Toast
 import android.widget.inline.InlinePresentationSpec
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.common.TextViewStyle
@@ -182,26 +186,36 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.HEX_KEY_LEFT) view?.hexKeySideChanged()
         if (key == TypingPreferences.USE_IMPORTED_WORDS || key == TypingPreferences.IMPORTED_WORDS) engine.personalWordsChanged()
         if (key == TypingPreferences.CLIPBOARD_HISTORY) clipKeeper.sync()
+        if (key == TypingPreferences.PASTE_COPIED_IMAGES) watchClipboard()
         if (key == TypingPreferences.OFFER_COPIED || key == TypingPreferences.CLIPBOARD_HISTORY) view?.toolsChanged()
     }
-    // The strip's Paste tool comes and goes with the clipboard (Labs › Keyboard › Keyboard tools): the
-    // listener exists only while the lab is on and the input view is shown.
+    // Both clipboard tools listen while the keyboard is showing and the relevant lab is enabled.
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
+    private val clipboardImages by lazy { ClipboardImages(this, clipboard) { engine.clipboardChanged() } }
+    internal val copiedImage get() = clipboardImages.preview
     @Volatile private var hasClip = false
     private val clipboardChanged = ClipboardManager.OnPrimaryClipChangedListener {
-        hasClip = clipboard?.hasPrimaryClip() == true
+        hasClip = clipboard.hasPrimaryClip()
+        clipboardImages.refresh(imagePasteTypes())
         engine.clipboardChanged()
     }
     private var viewing = false
     private var watchingClipboard = false
+    private fun imagePasteTypes(): List<String> {
+        if (!viewing || !inField || bar != null || !feedback.pasteCopiedImages || engine.secure) return emptyList()
+        return currentInputEditorInfo?.contentMimeTypes.orEmpty().filter(ClipboardImageRules::acceptsImages)
+    }
     private fun watchClipboard() {
-        val watch = viewing && feedback.keyboardTools && bar == null
-        if (watch == watchingClipboard) return
-        watchingClipboard = watch
-        if (watch) {
-            hasClip = clipboard?.hasPrimaryClip() == true
-            clipboard?.addPrimaryClipChangedListener(clipboardChanged)
-        } else clipboard?.removePrimaryClipChangedListener(clipboardChanged)
+        val imageTypes = imagePasteTypes()
+        val watch = viewing && bar == null && (feedback.keyboardTools || imageTypes.isNotEmpty())
+        if (watch != watchingClipboard) {
+            watchingClipboard = watch
+            if (watch) {
+                hasClip = clipboard.hasPrimaryClip()
+                clipboard.addPrimaryClipChangedListener(clipboardChanged)
+            } else clipboard.removePrimaryClipChangedListener(clipboardChanged)
+        }
+        clipboardImages.refresh(imageTypes)
     }
     internal fun hasClipboard(): Boolean {
         if (!watchingClipboard) hasClip = clipboard?.hasPrimaryClip() == true
@@ -351,6 +365,7 @@ class HexKeyboard : InputMethodService() {
         if (!sameEditor) capture.leave()
         engine.startInput(attribute, keepState = sameEditor)
         inField = true
+        watchClipboard()
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
@@ -462,7 +477,25 @@ class HexKeyboard : InputMethodService() {
         return true
     }
 
-    /** The strip's Paste tool: the editor's own paste, so Hex never reads the clipboard itself. */
+    internal fun dismissCopiedImage(image: CopiedImage) = clipboardImages.dismiss(image)
+
+    internal fun pasteCopiedImage(image: CopiedImage) {
+        if (!clipboardImages.isCurrent(image, imagePasteTypes())) {
+            clipboardImages.refresh(imagePasteTypes())
+            return
+        }
+        val sent = try {
+            val content = InputContentInfo(image.uri, ClipDescription("", arrayOf(image.mimeType)), null)
+            currentInputConnection?.commitContent(content, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true
+        } catch (_: SecurityException) {
+            false
+        }
+        dismissCopiedImage(image)
+        if (sent) engine.pasted()
+        else Toast.makeText(this, R.string.keyboard_paste_image_failed, Toast.LENGTH_SHORT).show()
+    }
+
+    /** The strip's Paste tool delegates to the editor's own paste action. */
     internal fun pasteClipboard() {
         if (currentInputConnection?.performContextMenuAction(android.R.id.paste) == true) engine.pasted()
     }
@@ -744,6 +777,7 @@ class HexKeyboard : InputMethodService() {
         getSharedPreferences("typing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.unregisterContentObserver(dictionaryChanged); words.shutdownNow()
         viewing = false; watchClipboard()
+        clipboardImages.close()
         clipKeeper.stop()
         remoteClipboard.stop()
         ClipboardHistory.changed = null; clipUpdates.removeCallbacks(refreshClips)
