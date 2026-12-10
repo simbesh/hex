@@ -118,12 +118,18 @@ class ClipboardHistoryTest {
         assertEquals(listOf("old pin", "new pin", "recent"), ClipboardRules.pasted(items, ClipboardContent.Text("old pin"), 5).map { it.text })
     }
 
-    @Test fun pastingDoesNotRecreateADeletedCopyOrOfferAnOldCopyAgain() {
+    @Test fun pastingDoesNotRecreateADeletedCopyOrChangeItsCopyTime() {
         val items = listOf(ClipboardEntry("old", 10))
         assertEquals(items, ClipboardRules.pasted(items, ClipboardContent.Text("deleted"), 30))
-        val now = JustCopied.FRESH_MS + 100
-        val pasted = ClipboardRules.pasted(items, ClipboardContent.Text("old"), now).single()
-        assertEquals(0L, ClipboardImageRules.remaining(pasted.copiedAt, now, 0))
+        val pasted = ClipboardRules.pasted(items, ClipboardContent.Text("old"), 86_400_100).single()
+        assertEquals(10L, pasted.copiedAt)
+    }
+
+    @Test fun theLatestCopyCanBePreviewedRegardlessOfAgePinsOrPasteRecency() {
+        val older = ClipboardEntry("older item", 1, pinned = true, usedAt = 86_400_000)
+        val latest = ClipboardEntry(StoredClipboardImage("image", "image/png", 10L), 5)
+        assertEquals(latest, ClipboardRules.latestCopy(listOf(older, latest)))
+        assertEquals(null, ClipboardRules.latestCopy(emptyList()))
     }
 
     @Test fun pinningAndUnpinningMoveATextBetweenTheTwoGroups() {

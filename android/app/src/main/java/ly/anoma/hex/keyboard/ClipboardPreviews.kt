@@ -11,7 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -20,11 +19,6 @@ internal object ClipboardImageRules {
     fun matches(image: String, accepted: List<String>) =
         image.startsWith("image/") && image.length > "image/".length && '*' !in image &&
             accepted.any { it == image || it == "image/*" || it == "*/*" }
-
-    fun remaining(copiedAt: Long, now: Long, dismissedAt: Long): Long {
-        val age = now - copiedAt
-        return if (copiedAt > dismissedAt && age in 0 until JustCopied.FRESH_MS) JustCopied.FRESH_MS - age else 0
-    }
 }
 
 internal fun ClipDescription.mayHaveClipboardImage() =
@@ -40,37 +34,49 @@ internal sealed interface ClipboardPreview {
     data class Image(override val copiedAt: Long, val uri: Uri, val mimeType: String, val thumbnail: Bitmap) : ClipboardPreview
 }
 
-/** Preview the current clipboard even in fields that expose images only through Android's ordinary Paste action. */
+/** Preview the system clipboard, or the latest retained copy when the system clipboard is empty. */
 internal class ClipboardPreviews(context: Context, private val clipboard: ClipboardManager,
                                  private val changed: () -> Unit) {
+    private val context = context.applicationContext
     private val resolver = context.contentResolver
     private val edge = (40 * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
     private val decoder = Dispatchers.IO.limitedParallelism(1)
     private var loading: Job? = null
     private var request: Request? = null
-    private var dismissedAt = 0L
+    private var dismissedAt: Long? = null
     var preview: ClipboardPreview? = null
         private set
 
-    private data class Request(val copiedAt: Long, val images: Boolean, val text: Boolean)
+    private data class Request(val copiedAt: Long, val images: Boolean, val text: Boolean,
+                               val saved: ClipboardContent? = null)
 
-    fun refresh(images: Boolean, text: Boolean) {
-        val description = if (images || text) clipboard.primaryClipDescription else null
-        val next = description?.takeIf { it.eligible() }?.let {
-            Request(it.timestamp, images && it.mayHaveClipboardImage(), text && it.hasMimeType("text/*"))
-        }?.takeIf { it.images || it.text }
+    fun refresh(images: Boolean, text: Boolean, saved: ClipboardEntry?) {
+        val next = if (saved == null) {
+            val description = if (images || text) clipboard.primaryClipDescription else null
+            description?.takeIf { it.eligible() }?.let {
+                Request(it.timestamp, images && it.mayHaveClipboardImage(), text && it.hasMimeType("text/*"))
+            }
+        } else {
+            Request(saved.copiedAt, images && saved.content is StoredClipboardImage,
+                text && saved.content is ClipboardContent.Text, saved.content)
+        }?.takeIf { (it.images || it.text) && it.copiedAt != dismissedAt }
         if (next == request) return
         loading?.cancel()
         request = next
         setPreview(null)
         if (next == null) return
 
-        val clip = clipboard.primaryClip ?: return
-        if (clip.itemCount == 0 || clip.description.timestamp != next.copiedAt || !clip.description.eligible()) return
-        val uri = if (next.images) clip.imageUri() else null
-        val textValue = clip.getItemAt(0).text?.takeIf { next.text && it.length <= ClipboardRules.MAX_LENGTH }
-            ?.toString()?.takeIf { it.isNotBlank() }
+        val clip = if (next.saved == null) {
+            clipboard.primaryClip?.takeIf { it.itemCount > 0 && it.description.timestamp == next.copiedAt &&
+                it.description.eligible() } ?: return
+        } else null
+        val uri = if (next.images) when (val content = next.saved) {
+            is StoredClipboardImage -> ClipboardImageFiles.uri(context, content)
+            else -> clip?.imageUri()
+        } else null
+        val textValue = if (next.text) ((next.saved as? ClipboardContent.Text)?.value ?: clip?.getItemAt(0)?.text)
+            ?.takeIf { it.length <= ClipboardRules.MAX_LENGTH && it.isNotBlank() }?.toString() else null
         loading = scope.launch {
             val image = uri?.let {
                 withContext(decoder) {
@@ -79,30 +85,22 @@ internal class ClipboardPreviews(context: Context, private val clipboard: Clipbo
                 }
             }
             val current = image ?: textValue?.let { ClipboardPreview.Text(next.copiedAt, it) } ?: return@launch
-            if (!isCurrent(current)) return@launch
+            if (next.saved == null && clipboard.primaryClipDescription?.let { it.timestamp == next.copiedAt && it.eligible() } != true) return@launch
             setPreview(current)
-            delay(remaining(next.copiedAt))
-            setPreview(null)
         }
     }
 
-    fun isCurrent(item: ClipboardPreview): Boolean =
-        clipboard.primaryClipDescription?.let { it.timestamp == item.copiedAt && it.eligible() } == true
-
     fun dismiss(item: ClipboardPreview) {
-        dismissedAt = maxOf(dismissedAt, item.copiedAt)
-        if (preview == item) {
-            loading?.cancel()
-            setPreview(null)
-        }
+        if (preview != item) return
+        dismissedAt = item.copiedAt
+        loading?.cancel()
+        setPreview(null)
     }
 
     fun close() = scope.cancel()
 
-    private fun ClipDescription.eligible() = remaining(timestamp) > 0 &&
-        extras?.getBoolean(ClipboardRules.SENSITIVE) != true && extras?.getBoolean(ClipboardRules.OWN) != true
-
-    private fun remaining(copiedAt: Long) = ClipboardImageRules.remaining(copiedAt, System.currentTimeMillis(), dismissedAt)
+    private fun ClipDescription.eligible() = extras?.getBoolean(ClipboardRules.SENSITIVE) != true &&
+        (extras?.getBoolean(ClipboardRules.OWN) != true || mayHaveClipboardImage())
 
     private fun setPreview(item: ClipboardPreview?) {
         if (preview == item) return
