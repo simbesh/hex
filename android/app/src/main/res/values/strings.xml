@@ -142,7 +142,7 @@
     <string name="settings_privacy_lab_touch">An average of where you tap each key. Delete what Hex learned in Labs removes it.</string>
     <string name="settings_privacy_lab_fast_taps">One number for how much looser fast taps are read, tuned from the autocorrections you undo and the fixes you pick. Turning it off, or Delete what Hex learned in Labs, resets it.</string>
     <string name="settings_privacy_lab_model">Only how long your recent dictations took to transcribe against how long you spoke, and a few counts, never words or audio. Turning it off deletes them.</string>
-    <string name="settings_privacy_lab_clipboard">Reads what you copy and keeps it on this phone without time expiry, up to your history size plus 20 pinned texts. Skips sensitive text and copies made while a password field is open. Turning it off deletes everything.</string>
+    <string name="settings_privacy_lab_clipboard">Keeps copied text and, with Paste copied images on, images on this phone. Skips sensitive items and copies made while a password field is open. Turning history off deletes everything.</string>
     <string name="settings_privacy_lab_words">The words from a file you choose to import. Turning it off stops the suggestions; Remove imported words deletes them.</string>
     <string name="settings_privacy_lab_learned">Words you keep as typed, added to Android’s personal dictionary, which other keyboards can read too. Remove them there, or tap the line Hex shows when it adds one; uninstalling Hex leaves them.</string>
     <string name="settings_privacy_feedback">Feedback leaves the phone only when you tap Send in Send feedback: then your message, the pictures you keep, your email if you add one and details about Hex and this phone go to Anomaly’s feedback inbox (Bellhop). Your dictations, recordings, vocabulary and corrections are never included.</string>
@@ -281,11 +281,11 @@
     <string name="adaptive_touch_reset_confirm">Reset touch learning?</string>
     <string name="adaptive_touch_reset_action">Reset</string>
     <string name="clipboard_history">Clipboard history</string>
-    <string name="clipboard_history_detail">Keeps copied text on this phone without time expiry, up to your history size plus 20 pinned texts. Skips sensitive text. Turning it off deletes everything.</string>
+    <string name="clipboard_history_detail">Keeps copied text and, with Paste copied images on, images on this phone. Keeps up to your history size plus 20 pins. Images have a storage limit. Turning history off deletes everything.</string>
     <string name="paste_copied_images">Paste copied images</string>
-    <string name="paste_copied_images_detail">Show a thumbnail of a recently copied image above the keys in apps that accept images. Tap it to paste.</string>
+    <string name="paste_copied_images_detail">Show image previews even when Keyboard tools is off. With Clipboard history on, keep copied images on this phone for later.</string>
     <string name="offer_copied">Offer what I just copied</string>
-    <string name="offer_copied_detail">With Clipboard history and Keyboard tools on, a text copied in the last 2 minutes shows once in the strip of an empty field. Tap it to type it, or ✕ to hide it.</string>
+    <string name="offer_copied_detail">With Keyboard tools on, the Paste button previews recently copied text for up to 2 minutes. Tap to paste or hold to hide the preview.</string>
     <string name="password_manager_suggestions">Password manager suggestions</string>
     <string name="password_manager_suggestions_detail">Show logins, codes and cards from your autofill service in the suggestion strip</string>
     <string name="voice_only_mode">Voice-only mode</string>

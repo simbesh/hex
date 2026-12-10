@@ -718,7 +718,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     }
                                 }
                                 Rule()
-                                // Labs › Keyboard › Clipboard history: off deletes every kept text at once, as its line says.
+                                // Labs › Keyboard › Clipboard history: off deletes every kept item.
                                 Toggle(stringResource(R.string.clipboard_history), stringResource(R.string.clipboard_history_detail),
                                     clipboardHistory, noteLines = Int.MAX_VALUE) {
                                     typing.clipboardHistory = it
@@ -731,7 +731,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         value = clipboardHistorySize.toString(), action = { open(Page.ClipboardSizes) })
                                     Rule()
                                 }
-                                // Labs › Keyboard › Offer what I just copied: reads only what Clipboard history keeps.
+                                // Labs › Keyboard › Offer what I just copied: text previews on the Paste button.
                                 Toggle(stringResource(R.string.offer_copied), stringResource(R.string.offer_copied_detail),
                                     offerCopied, noteLines = Int.MAX_VALUE) { typing.offerCopied = it }
                                 Rule()

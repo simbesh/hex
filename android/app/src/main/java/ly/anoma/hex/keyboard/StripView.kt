@@ -21,6 +21,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import ly.anoma.hex.R
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.typing.Suggestion
@@ -70,7 +72,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // Keyboard tools): emoji, paste, Hex's Keyboard settings and undo of the last autocorrection.
     private val toolsRow = LinearLayout(context)
     private val toolEmoji = toolButton(R.drawable.ic_emoji, R.string.keyboard_emoji) { host.openEmoji() }
-    private val toolPaste = toolButton(R.drawable.ic_paste, R.string.keyboard_tool_paste) { ime.pasteClipboard() }
+    private val toolPaste = PasteButton()
+    private val suggestionPaste = PasteButton()
     private val toolClipboard = toolButton(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard) { host.openClipboard() }
     private val toolSettings = toolButton(R.drawable.ic_settings, R.string.keyboard_tool_settings) { ime.openKeyboardSettings() }
     private val toolUndo = toolButton(R.drawable.ic_undo, R.string.keyboard_tool_undo) { ime.engine.undoAutocorrection() }
@@ -89,16 +92,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val noticeText = TextView(context)
     private val noticeClose = FrameLayout(context)
     private var notice: StripNotice? = null
-    // Clipboard suggestions share the tools' place and the same dismiss button.
-    private val copyRow = LinearLayout(context)
-    private val copyChip = TextView(context)
-    private val imageChip = ImageView(context)
-    private val copyClose = FrameLayout(context)
-    private var image: CopiedImage? = null
-    private var typingWord = false
-    private var copy: CopiedText? = null
-    private val copyExpired = Runnable { update() }
-
     private val well = FrameLayout(context)
     private val scope = DotScopeView(context)
     private val cancelKey = FrameLayout(context)
@@ -208,47 +201,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             visibility = GONE
         }
         idleRow.addView(undoBox, LinearLayout.LayoutParams(0, -1, 1f))
-        copyChip.apply {
-            useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false; isFocusable = true
-            background = shape(key, dp(15).toFloat()); setPadding(dp(12), 0, dp(14), 0)
-            compoundDrawablePadding = dp(6)
-            setCompoundDrawablesRelativeWithIntrinsicBounds(context.getDrawable(R.drawable.ic_clipboard)?.mutate()?.apply {
-                setTint(ink); setBounds(0, 0, dp(16), dp(16))
-            }, null, null, null)
-            setOnClickListener { host.flushRollover(); copy?.let { ClipboardHistory.offered(it.copiedAt); copy = null; ime.pasteCopied(it.text); update() } }
-        }
-        imageChip.apply {
-            isFocusable = true
-            contentDescription = context.getString(R.string.keyboard_paste_image)
-            background = shape(key, dp(8).toFloat())
-            clipToOutline = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(4), dp(2), dp(4), dp(2))
-            setOnClickListener {
-                val shown = image ?: return@setOnClickListener
-                host.flushRollover()
-                ime.pasteCopiedImage(shown)
-            }
-        }
-        copyClose.apply {
-            isFocusable = true; contentDescription = context.getString(R.string.keyboard_note_dismiss)
-            addView(icon(R.drawable.ic_cancel), LayoutParams(dp(16), dp(16), Gravity.CENTER))
-            setOnClickListener {
-                val shown = image
-                if (shown != null) ime.dismissCopiedImage(shown)
-                else copy?.let { ClipboardHistory.offered(it.copiedAt); update() }
-            }
-        }
-        copyRow.gravity = Gravity.CENTER_VERTICAL
-        copyRow.addView(copyChip, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
-            marginStart = dp(4)
-        })
-        copyRow.addView(imageChip, LinearLayout.LayoutParams(dp(56), dp(32)).apply { marginStart = dp(4) })
-        copyRow.addView(copyClose, LinearLayout.LayoutParams(dp(40), -1))
-        copyRow.visibility = GONE
-        idleRow.addView(copyRow, LinearLayout.LayoutParams(0, -1, 1f))
+        idleRow.addView(suggestionPaste, LinearLayout.LayoutParams(dp(44), -1))
         menuKey.apply {
             useInter(550); gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
             setOnClickListener { host.flushRollover(); if (choosing) host.closeMenu() else host.openMenu() }
@@ -352,8 +305,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     fun suggestions(slots: List<Suggestion?>) {
         // Typing or swiping started: the suggestions (a swipe's word so far) matter more than the notice, which comes
         // back in the next field.
-        typingWord = slots.any { it?.kind == Suggestion.Kind.Typed }
-        if (typingWord || ime.engine.swiping) notice = null
+        if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) notice = null
         val shown = List(Suggestion.SLOTS) { slots.getOrNull(it) }
         val next = Array(Suggestion.SLOTS) { shown[it]?.text }
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
@@ -448,21 +400,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val line = idle && !choosing && !chips && !undo && !noted && offered.any { it != null }
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure
         val pinned = swap && toolsPinned
-        val freshImage = if (idle && !choosing && !spoken && !noted && !undo && !chips &&
-            !typingWord && !ime.engine.swiping && !ime.engine.secure) ime.copiedImage else null
-        val show = line && !pinned && freshImage == null
-        // The password hint disables dictation, but still leaves room for explicit Paste.
+        val show = line && !pinned
         val passwordHint = ime.engine.secure && hint == context.getString(R.string.keyboard_hint_password)
-        val busy = !idle || choosing || show || chips || undo || noted || freshImage != null || (hint != holdHint && !passwordHint)
-        // Suggestions taking the line (typing started) use up the copy it offered, as a tap or its ✕ does.
-        if (show) copy?.let { ClipboardHistory.offered(it.copiedAt) }
-        val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
-            tools = ime.feedback.keyboardTools, busy = busy, secure = { ime.engine.secure }, fresh = { ClipboardHistory.fresh(context) })
-        showCopy(fresh, freshImage)
-        val tools = if (fresh != null) emptyList() else KeyboardTools.tools(enabled = ime.feedback.keyboardTools,
-            busy = busy, secure = { ime.engine.secure },
+        val toolsEnabled = ime.feedback.keyboardTools
+        val busy = !idle || choosing || show || chips || undo || noted || (hint != holdHint && !passwordHint)
+        val tools = KeyboardTools.tools(enabled = toolsEnabled, busy = busy, secure = { ime.engine.secure },
             emoji = { ime.engine.emojiAvailable }, canUndo = { ime.engine.canUndoAutocorrection },
             clipboard = { ime.hasClipboard() }, history = { ime.feedback.clipboardHistory })
+        val preview = if (ime.engine.secure) null else ime.clipboardPreview
+        val pasteInTools = StripTool.Paste in tools
+        val pasteBesideWords = !pasteInTools && idle && !choosing && !spoken && !noted && !undo && !chips &&
+            ((show && toolsEnabled && ime.hasClipboard()) || preview is ClipboardPreview.Image)
         noticeRow.visibility = if (noted) VISIBLE else GONE
         undoBox.visibility = if (undo) VISIBLE else GONE
         // A note that came with text ("Stopped at 1 minute") shares the line with Undo, which then takes only its width,
@@ -492,42 +440,24 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             } else statusText.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_DIP)
         }
         inlineArea.visibility = if (chips) VISIBLE else GONE
-        toolsKey.visibility = if (swap && freshImage == null) VISIBLE else GONE
+        toolsKey.visibility = if (swap) VISIBLE else GONE
         toolsKey.isActivated = pinned
         toolsKey.contentDescription = context.getString(if (pinned) R.string.keyboard_tools_hide else R.string.keyboard_tools_show)
         slotRow.visibility = if (show) VISIBLE else GONE
         toolsRow.visibility = if (tools.isNotEmpty()) VISIBLE else GONE
         toolEmoji.visibility = if (StripTool.Emoji in tools) VISIBLE else GONE
-        toolPaste.visibility = if (StripTool.Paste in tools) VISIBLE else GONE
+        toolPaste.draw(pasteInTools, preview, iconWidth = 40)
+        suggestionPaste.draw(pasteBesideWords, preview, iconWidth = 44)
         toolSettings.visibility = if (StripTool.Settings in tools) VISIBLE else GONE
         toolClipboard.visibility = if (StripTool.Clipboard in tools) VISIBLE else GONE
         toolUndo.visibility = if (StripTool.Undo in tools) VISIBLE else GONE
-        statusText.visibility = if (idle && !show && !chips && (!undo || spoken) && !noted && tools.isEmpty() && fresh == null && freshImage == null) VISIBLE else GONE
+        statusText.visibility = if (idle && !show && !chips && (!undo || spoken) && !noted && tools.isEmpty() && (!pasteBesideWords || preview == null || hint != holdHint)) VISIBLE else GONE
         menuKey.text = context.getString(when {
             choosing -> R.string.keyboard_menu_done
             show || shared || chips -> R.string.keyboard_menu_more
             else -> R.string.keyboard_menu_open
         })
         menuKey.contentDescription = context.getString(if (choosing) R.string.keyboard_menu_done else R.string.keyboard_menu)
-    }
-    private fun showCopy(fresh: CopiedText?, freshImage: CopiedImage?) {
-        if (image != freshImage) {
-            image = freshImage
-            imageChip.setImageBitmap(freshImage?.thumbnail)
-        }
-        if (fresh != copy) {
-            removeCallbacks(copyExpired)
-            copy = fresh
-            if (fresh != null) {
-                val label = JustCopied.label(fresh.text)
-                copyChip.text = label
-                copyChip.contentDescription = context.getString(R.string.keyboard_paste_copied, label)
-                postDelayed(copyExpired, (fresh.copiedAt + JustCopied.FRESH_MS - System.currentTimeMillis()).coerceAtLeast(0) + 1)
-            }
-        }
-        copyChip.visibility = if (fresh != null) VISIBLE else GONE
-        imageChip.visibility = if (freshImage != null) VISIBLE else GONE
-        copyRow.visibility = if (fresh != null || freshImage != null) VISIBLE else GONE
     }
     /** The menu opened: the hint line shows its page's title and goes back a page when tapped. */
     fun menuOpened() { statusText.isClickable = true }
@@ -597,7 +527,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(copyExpired)
         cancelGestures()
         reveal?.cancel(); reveal = null; well.clipBounds = null
         super.onDetachedFromWindow()
@@ -619,6 +548,70 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, fitted)
             }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    private inner class PasteButton : FrameLayout(context) {
+        private val iconView = icon(R.drawable.ic_paste)
+        private val thumbnail = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = shape(key, dp(6).toFloat())
+            clipToOutline = true
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val excerpt = TextView(context).apply {
+            useInter(500)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+            setTextColor(ink)
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(5), 0, dp(5), 0)
+            background = shape(key, dp(6).toFloat())
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private var drawn: ClipboardPreview? = null
+
+        init {
+            isFocusable = true
+            addView(View(context).apply {
+                isDuplicateParentStateEnabled = true
+                background = pressable(android.graphics.Color.TRANSPARENT)
+            }, LayoutParams(pill, pill, Gravity.CENTER))
+            addView(iconView, LayoutParams(dp(19), dp(19), Gravity.CENTER))
+            addView(thumbnail, LayoutParams(dp(32), dp(26), Gravity.CENTER))
+            addView(excerpt, LayoutParams(dp(50), dp(26), Gravity.CENTER))
+            setOnClickListener { host.flushRollover(); ime.pasteClipboard() }
+        }
+
+        fun draw(shown: Boolean, preview: ClipboardPreview?, iconWidth: Int) {
+            val item = if (shown) preview else null
+            visibility = if (shown) VISIBLE else GONE
+            iconView.visibility = if (item == null) VISIBLE else GONE
+            thumbnail.visibility = if (item is ClipboardPreview.Image) VISIBLE else GONE
+            excerpt.visibility = if (item is ClipboardPreview.Text) VISIBLE else GONE
+            val width = dp(if (item is ClipboardPreview.Text) 56 else iconWidth)
+            if (layoutParams.width != width) layoutParams = layoutParams.apply { this.width = width }
+            if (item != drawn) {
+                drawn = item
+                thumbnail.setImageBitmap((item as? ClipboardPreview.Image)?.thumbnail)
+                excerpt.text = (item as? ClipboardPreview.Text)?.let { JustCopied.label(it.text).take(120) }.orEmpty()
+            }
+            contentDescription = when (item) {
+                is ClipboardPreview.Image -> context.getString(R.string.keyboard_paste_image)
+                is ClipboardPreview.Text -> context.getString(R.string.keyboard_paste_copied, excerpt.text)
+                null -> context.getString(R.string.keyboard_tool_paste)
+            }
+            if (item != null && !isLongClickable) {
+                setOnLongClickListener { ime.dismissClipboardPreview(); true }
+                ViewCompat.replaceAccessibilityAction(this,
+                    AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    context.getString(R.string.keyboard_note_dismiss)) { _, _ -> ime.dismissClipboardPreview(); true }
+            } else if (item == null && isLongClickable) {
+                setOnLongClickListener(null)
+                isLongClickable = false
+                ViewCompat.removeAccessibilityAction(this, android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK)
+            }
         }
     }
 

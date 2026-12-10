@@ -64,6 +64,8 @@
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/words_files" />
         </provider>
+        <provider android:name=".keyboard.ClipboardImageProvider" android:authorities="${applicationId}.clipboard"
+            android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".typing.GboardService" android:exported="false" android:process=":gboard" />
         <service android:name=".keyboard.HexKeyboard" android:label="@string/app_name"
             android:theme="@style/HexIme" android:exported="true"
