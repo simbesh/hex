@@ -73,7 +73,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // Keyboard tools): emoji, paste, Hex's Keyboard settings and undo of the last autocorrection.
     private val toolsRow = LinearLayout(context)
     private val toolEmoji = toolButton(R.drawable.ic_emoji, R.string.keyboard_emoji) { host.openEmoji() }
-    private val toolPaste = PasteButton()
+    private val toolPaste = PasteButton(wideText = true)
+    private val suggestionTextPaste = PasteButton()
     private val suggestionPaste = PasteButton()
     private val toolClipboard = toolButton(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard) { host.openClipboard() }
     private val toolSettings = toolButton(R.drawable.ic_settings, R.string.keyboard_tool_settings) { ime.openKeyboardSettings() }
@@ -155,6 +156,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         noticeRow.addView(noticeClose, LinearLayout.LayoutParams(dp(40), -1))
         noticeRow.visibility = GONE
         idleRow.addView(noticeRow, LinearLayout.LayoutParams(0, -1, 1f))
+        idleRow.addView(suggestionTextPaste, LinearLayout.LayoutParams(dp(56), -1))
         for (i in 0..2) {
             if (i > 0) slotRow.addView(dividers[i - 1].apply { setBackgroundColor(color(R.color.rule)) },
                 LinearLayout.LayoutParams(maxOf(1, dp(1) / 2 + 1), dp(20)).apply { gravity = Gravity.CENTER_VERTICAL })
@@ -271,23 +273,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (idleRow.visibility == VISIBLE && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
-            (toolPaste.showsText || suggestionPaste.showsText)) {
+        if (idleRow.visibility == VISIBLE && toolPaste.showsText &&
+            MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
             val rowParams = idleRow.layoutParams as LayoutParams
             val rowWidth = (MeasureSpec.getSize(widthMeasureSpec) - rowParams.marginStart - rowParams.marginEnd -
                 paddingLeft - paddingRight).coerceAtLeast(0)
             menuKey.measure(MeasureSpec.makeMeasureSpec(rowWidth, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
             val available = rowWidth - menuKey.measuredWidth -
                 (if (toolsKey.visibility == VISIBLE) toolsKey.layoutParams.width else 0)
-            if (toolPaste.showsText) {
-                val otherTools = listOf(toolEmoji, toolClipboard, toolSettings, toolUndo)
-                    .sumOf { if (it.visibility == VISIBLE) it.layoutParams.width else 0 }
-                toolPaste.fitTextWidth(available - otherTools)
-            } else {
-                // Leave each suggestion room for its label on narrow keyboards.
-                val suggestions = slotViews.size * dp(40) + dividers.sumOf { it.layoutParams.width }
-                suggestionPaste.fitTextWidth(available - suggestions)
-            }
+            val otherTools = listOf(toolEmoji, toolClipboard, toolSettings, toolUndo)
+                .sumOf { if (it.visibility == VISIBLE) it.layoutParams.width else 0 }
+            toolPaste.fitTextWidth(available - otherTools)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -474,8 +470,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         slotRow.visibility = if (show) VISIBLE else GONE
         toolsRow.visibility = if (tools.isNotEmpty()) VISIBLE else GONE
         toolEmoji.visibility = if (StripTool.Emoji in tools) VISIBLE else GONE
-        toolPaste.draw(pasteInTools, preview, iconWidth = 40)
-        suggestionPaste.draw(pasteBesideWords, preview, iconWidth = 44, enabled = canPasteBesideWords)
+        val textPreview = preview is ClipboardPreview.Text
+        toolPaste.draw(pasteInTools, preview, defaultWidth = 40)
+        suggestionTextPaste.draw(pasteBesideWords && textPreview, preview, defaultWidth = 56)
+        suggestionPaste.draw(pasteBesideWords && !textPreview, preview, defaultWidth = 44, enabled = canPasteBesideWords)
         toolSettings.visibility = if (StripTool.Settings in tools) VISIBLE else GONE
         toolClipboard.visibility = if (StripTool.Clipboard in tools) VISIBLE else GONE
         toolUndo.visibility = if (StripTool.Undo in tools) VISIBLE else GONE
@@ -586,7 +584,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
     }
 
-    private inner class PasteButton : FrameLayout(context) {
+    private inner class PasteButton(wideText: Boolean = false) : FrameLayout(context) {
         private val iconView = icon(R.drawable.ic_paste)
         private val thumbnail = ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -616,9 +614,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }, LayoutParams(pill, pill, Gravity.CENTER))
             addView(iconView, LayoutParams(dp(19), dp(19), Gravity.CENTER))
             addView(thumbnail, LayoutParams(dp(32), dp(26), Gravity.CENTER))
-            addView(excerpt, LayoutParams(LayoutParams.MATCH_PARENT, dp(26), Gravity.CENTER).apply {
-                leftMargin = dp(9)
-                rightMargin = dp(9)
+            val textWidth = if (wideText) LayoutParams.MATCH_PARENT else dp(50)
+            addView(excerpt, LayoutParams(textWidth, dp(26), Gravity.CENTER).apply {
+                if (wideText) {
+                    leftMargin = dp(9)
+                    rightMargin = dp(9)
+                }
             })
             setOnClickListener { host.flushRollover(); ime.pasteClipboard() }
         }
@@ -627,7 +628,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             layoutParams.width = available.coerceIn(0, dp(168))
         }
 
-        fun draw(shown: Boolean, preview: ClipboardPreview?, iconWidth: Int, enabled: Boolean = true) {
+        fun draw(shown: Boolean, preview: ClipboardPreview?, defaultWidth: Int, enabled: Boolean = true) {
             val item = if (shown) preview else null
             visibility = if (shown) VISIBLE else GONE
             isEnabled = enabled
@@ -635,8 +636,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             iconView.visibility = if (item == null) VISIBLE else GONE
             thumbnail.visibility = if (item is ClipboardPreview.Image) VISIBLE else GONE
             excerpt.visibility = if (item is ClipboardPreview.Text) VISIBLE else GONE
-            if (item !is ClipboardPreview.Text && layoutParams.width != dp(iconWidth)) {
-                layoutParams = layoutParams.apply { width = dp(iconWidth) }
+            if (item !is ClipboardPreview.Text && layoutParams.width != dp(defaultWidth)) {
+                layoutParams = layoutParams.apply { width = dp(defaultWidth) }
             }
             if (item != drawn) {
                 drawn = item
