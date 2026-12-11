@@ -68,6 +68,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
     private val menuKey = TextView(context)
+    private val clearClipboardKey = TextView(context)
     // The tools in the hint's place while the strip has nothing else to show (Labs › Keyboard ›
     // Keyboard tools): emoji, paste, Hex's Keyboard settings and undo of the last autocorrection.
     private val toolsRow = LinearLayout(context)
@@ -202,12 +203,16 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         idleRow.addView(undoBox, LinearLayout.LayoutParams(0, -1, 1f))
         idleRow.addView(suggestionPaste, LinearLayout.LayoutParams(dp(44), -1))
-        menuKey.apply {
-            useInter(550); gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
-            setOnClickListener { host.flushRollover(); if (choosing) host.closeMenu() else host.openMenu() }
-            setPadding(dp(8), 0, dp(8), 0); isFocusable = true; minimumWidth = dp(40)
+        clearClipboardKey.text = context.getString(R.string.keyboard_clipboard_clear)
+        clearClipboardKey.visibility = GONE
+        clearClipboardKey.setOnClickListener { host.askToClearClipboard() }
+        menuKey.setOnClickListener { host.flushRollover(); if (choosing) host.closeMenu() else host.openMenu() }
+        listOf(clearClipboardKey, menuKey).forEach { button ->
+            button.useInter(550); button.gravity = Gravity.CENTER
+            button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); button.setTextColor(ink)
+            button.setPadding(dp(8), 0, dp(8), 0); button.isFocusable = true; button.minimumWidth = dp(40)
+            idleRow.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
         }
-        idleRow.addView(menuKey, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
         addView(idleRow, LayoutParams(-1, -1))
 
         well.background = shape(color(R.color.sheet), pill / 2f)
@@ -484,8 +489,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     /** The menu opened: the hint line shows its page's title and goes back a page when tapped. */
     fun menuOpened() { statusText.isClickable = true }
-    fun menuClosed() { statusText.isClickable = false; menuKey.text = context.getString(R.string.keyboard_menu_open); statusText.text = hint }
-    fun title(text: String) { statusText.text = text }
+    fun menuClosed() {
+        statusText.isClickable = false
+        menuKey.text = context.getString(R.string.keyboard_menu_open)
+        title(hint, false)
+    }
+    fun title(text: String, showClipboardClear: Boolean) {
+        statusText.text = text
+        clearClipboardKey.visibility = if (showClipboardClear) VISIBLE else GONE
+    }
 
     /** Shows [phase]'s strip; [note] says [hint] is a dictation's note. The caller has already closed the menu if
      * dictation is running. */

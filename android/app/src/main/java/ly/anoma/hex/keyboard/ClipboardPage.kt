@@ -21,9 +21,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
-/** The Hex menu's Clipboard page (Labs › Keyboard › Clipboard history): a line saying what a tap and a hold do, with
- * Clear set apart at its end, then copied text and images, pinned first. A tap pastes the item. A hold shows
- * Pin, Delete and Cancel. */
+/** Copied text and images, pinned first. A tap pastes the item. A hold shows Pin, Delete and Cancel. */
 internal class ClipboardPage(private val context: Context, private val body: LinearLayout,
                              private val paste: (ClipboardContent) -> Unit, private val redraw: () -> Unit) {
     /** The item held for Pin and Delete, and whether Clear is asking. */
@@ -35,36 +33,39 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
     private fun color(id: Int) = context.getColor(id)
     private val decoder = Dispatchers.IO.limitedParallelism(1)
 
-    fun fill() {
+    fun askToClear() {
+        clearing = true
+        holding = null
+        redraw()
+    }
+
+    /** Returns whether the toolbar should offer Clear. */
+    fun fill(): Boolean {
         val items = ClipboardHistory.items(context)
+        val unpinned = items.count { !it.pinned }
+        if (unpinned == 0) clearing = false
         if (items.isEmpty()) {
             body.addView(text(s(R.string.keyboard_clipboard_empty), 14f, 450, R.color.quiet).apply {
                 gravity = Gravity.CENTER; setPadding(dp(16f), dp(28f), dp(16f), dp(28f))
             }, LinearLayout.LayoutParams(-1, -2))
-            return
+            return false
         }
-        header(items.count { !it.pinned })
+        if (clearing) confirmClear(unpinned)
         items.forEach(::tile)
         body.addView(View(context), LinearLayout.LayoutParams(-1, dp(KeyboardMetrics.GAP)))
+        return unpinned > 0 && !clearing
     }
 
-    /** The line above the tiles: how to use them, and Clear at its end; while Clear asks, its question instead. */
-    private fun header(unpinned: Int) {
+    private fun confirmClear(unpinned: Int) {
         val line = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(40f); setPadding(dp(16f), 0, dp(4f), 0)
         }
-        if (clearing && unpinned > 0) {
-            line.addView(text(context.resources.getQuantityString(R.plurals.keyboard_clipboard_clear_confirm, unpinned, unpinned),
-                13f, 500, R.color.ink).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
-            line.addView(action(R.string.keyboard_clipboard_cancel) { clearing = false; redraw() })
-            line.addView(action(R.string.keyboard_clipboard_clear) {
-                ClipboardHistory.clearUnpinned(context); clearing = false; redraw()
-            })
-        } else {
-            line.addView(text(s(R.string.keyboard_clipboard_hint), 13f, 450, R.color.quiet).apply { maxLines = 2 },
-                LinearLayout.LayoutParams(0, -2, 1f))
-            if (unpinned > 0) line.addView(action(R.string.keyboard_clipboard_clear) { clearing = true; holding = null; redraw() })
-        }
+        line.addView(text(context.resources.getQuantityString(R.plurals.keyboard_clipboard_clear_confirm, unpinned, unpinned),
+            13f, 500, R.color.ink).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+        line.addView(action(R.string.keyboard_clipboard_cancel) { clearing = false; redraw() })
+        line.addView(action(R.string.keyboard_clipboard_clear) {
+            ClipboardHistory.clearUnpinned(context); clearing = false; redraw()
+        })
         body.addView(line, LinearLayout.LayoutParams(-1, -2))
     }
 

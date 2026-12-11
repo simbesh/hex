@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 
 /** Stays inside the IME window; opening a choice never changes the active editor. */
 internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
-                          private val title: (String) -> Unit, private val close: () -> Unit) : ScrollView(context) {
+                          private val title: (String, Boolean) -> Unit, private val close: () -> Unit) : ScrollView(context) {
     private enum class Page(val title: Int) {
         Home(R.string.keyboard_menu), Style(R.string.keyboard_menu_style), Language(R.string.keyboard_menu_language),
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
@@ -37,7 +37,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     fun home() = show(Page.Home)
     fun language() = show(Page.Language)
     fun accents(values: List<String>, pick: (String) -> Unit) {
-        page = Page.Accents; title(s(page.title)); body.removeAllViews(); scrollTo(0, 0)
+        page = Page.Accents; title(s(page.title), false); body.removeAllViews(); scrollTo(0, 0)
         values.forEach { v -> row(v, "") { pick(v) } }
     }
     /** Automatic with the language it dictates in now, in that language's own name ("Automatic · English"): it
@@ -59,10 +59,18 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         if (visibility == VISIBLE && page == Page.Clipboard) show(Page.Clipboard)
     }
 
+    fun askToClearClipboard() {
+        if (page == Page.Clipboard) {
+            clipboard.askToClear()
+            scrollTo(0, 0)
+        }
+    }
+
     private fun show(next: Page) {
         // The Clipboard page redraws in place after a hold, Pin or Clear: it keeps its scroll.
         val again = next == Page.Clipboard && page == Page.Clipboard
-        page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
+        page = next; body.removeAllViews(); if (!again) scrollTo(0, 0)
+        title(s(next.title), next == Page.Clipboard && clipboard.fill())
         when (next) {
             Page.Home -> {
                 // Labs › Keyboard › Clipboard history; never in a password field.
@@ -108,8 +116,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
                     ime.nextEnglish = english; close()
                 }
             }
-            Page.Accents -> Unit
-            Page.Clipboard -> clipboard.fill()
+            Page.Accents, Page.Clipboard -> Unit
         }
     }
 

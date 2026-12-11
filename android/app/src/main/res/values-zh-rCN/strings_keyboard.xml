@@ -86,7 +86,6 @@
     <string name="keyboard_menu_volume">音量</string>
     <string name="keyboard_clipboard_empty">你复制的内容会显示在这里</string>
     <string name="keyboard_clipboard_image">复制的图片</string>
-    <string name="keyboard_clipboard_hint">点按即可粘贴，长按可固定或删除</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="other">清除 %d 条复制的内容？已固定的内容会保留。</item>
     </plurals>
