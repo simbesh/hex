@@ -265,6 +265,28 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         hexKey.layoutParams = (hexKey.layoutParams as LayoutParams).apply { gravity = edge }.ends(side, 0)
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (idleRow.visibility == VISIBLE && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
+            (toolPaste.showsText || suggestionPaste.showsText)) {
+            val rowParams = idleRow.layoutParams as LayoutParams
+            val rowWidth = (MeasureSpec.getSize(widthMeasureSpec) - rowParams.marginStart - rowParams.marginEnd -
+                paddingLeft - paddingRight).coerceAtLeast(0)
+            menuKey.measure(MeasureSpec.makeMeasureSpec(rowWidth, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
+            val available = rowWidth - menuKey.measuredWidth -
+                (if (toolsKey.visibility == VISIBLE) toolsKey.layoutParams.width else 0)
+            if (toolPaste.showsText) {
+                val otherTools = listOf(toolEmoji, toolClipboard, toolSettings, toolUndo)
+                    .sumOf { if (it.visibility == VISIBLE) it.layoutParams.width else 0 }
+                toolPaste.fitTextWidth(available - otherTools)
+            } else {
+                // Leave each suggestion room for its label on narrow keyboards.
+                val suggestions = slotViews.size * dp(40) + dividers.sumOf { it.layoutParams.width }
+                suggestionPaste.fitTextWidth(available - suggestions)
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     private fun hexTouch(v: View, e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -572,6 +594,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         private var drawn: ClipboardPreview? = null
+        val showsText get() = visibility == VISIBLE && excerpt.visibility == VISIBLE
 
         init {
             isFocusable = true
@@ -581,8 +604,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }, LayoutParams(pill, pill, Gravity.CENTER))
             addView(iconView, LayoutParams(dp(19), dp(19), Gravity.CENTER))
             addView(thumbnail, LayoutParams(dp(32), dp(26), Gravity.CENTER))
-            addView(excerpt, LayoutParams(dp(50), dp(26), Gravity.CENTER))
+            addView(excerpt, LayoutParams(LayoutParams.MATCH_PARENT, dp(26), Gravity.CENTER).apply {
+                leftMargin = dp(9)
+                rightMargin = dp(9)
+            })
             setOnClickListener { host.flushRollover(); ime.pasteClipboard() }
+        }
+
+        fun fitTextWidth(available: Int) {
+            layoutParams.width = available.coerceIn(0, dp(168))
         }
 
         fun draw(shown: Boolean, preview: ClipboardPreview?, iconWidth: Int, enabled: Boolean = true) {
@@ -593,8 +623,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             iconView.visibility = if (item == null) VISIBLE else GONE
             thumbnail.visibility = if (item is ClipboardPreview.Image) VISIBLE else GONE
             excerpt.visibility = if (item is ClipboardPreview.Text) VISIBLE else GONE
-            val width = dp(if (item is ClipboardPreview.Text) 56 else iconWidth)
-            if (layoutParams.width != width) layoutParams = layoutParams.apply { this.width = width }
+            if (item !is ClipboardPreview.Text && layoutParams.width != dp(iconWidth)) {
+                layoutParams = layoutParams.apply { width = dp(iconWidth) }
+            }
             if (item != drawn) {
                 drawn = item
                 thumbnail.setImageBitmap((item as? ClipboardPreview.Image)?.thumbnail)
