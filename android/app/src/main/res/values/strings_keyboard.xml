@@ -113,7 +113,6 @@
     <string name="keyboard_menu_volume">Volume</string>
     <string name="keyboard_clipboard_empty">Items you copy appear here</string>
     <string name="keyboard_clipboard_image">Copied image</string>
-    <string name="keyboard_clipboard_hint">Tap to paste, hold to pin or delete</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="one">Clear %d copied item? Pinned ones stay.</item>
         <item quantity="other">Clear %d copied items? Pinned ones stay.</item>
