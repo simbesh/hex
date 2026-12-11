@@ -54,6 +54,7 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
     var deviceName by remember { mutableStateOf(RemoteDeviceName.current(context)) }
     var metadata by remember { mutableStateOf(store.metadata()) }
     var enabled by remember { mutableStateOf(store.enabled) }
+    var sendSelected by remember { mutableStateOf(SendSelectedText.enabled(context)) }
     var clipboardSync by remember { mutableStateOf(store.clipboardSync) }
     var fallback by remember { mutableStateOf(store.fallback) }
     val initial = remember(link) { link?.let(RemoteEndpoint::pairingLink) }
@@ -116,6 +117,9 @@ private fun RemoteSettings(store: RemoteStore, link: String?, back: () -> Unit) 
             Card {
                 Toggle(stringResource(R.string.remote_clipboard), stringResource(R.string.remote_clipboard_detail), clipboardSync,
                     noteLines = Int.MAX_VALUE) { clipboardSync = it; store.clipboardSync = it }
+                Rule()
+                Toggle(stringResource(R.string.remote_send_text_setting), stringResource(R.string.remote_send_text_detail), sendSelected,
+                    noteLines = Int.MAX_VALUE) { sendSelected = it; SendSelectedText.setEnabled(context, it) }
                 info?.let { service ->
                     if (!service.clipboardSupported) Label(stringResource(R.string.remote_clipboard_unsupported), muted = true, lines = Int.MAX_VALUE)
                     else if (!service.clipboardEnabled) Label(stringResource(R.string.remote_clipboard_enable_desktop), muted = true, lines = Int.MAX_VALUE)

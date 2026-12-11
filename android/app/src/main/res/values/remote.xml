@@ -52,4 +52,12 @@
     <string name="remote_clipboard_detail">Automatically send newly copied text to your paired computer while Hex is your default keyboard, even when the keyboard is hidden. Sensitive clips are skipped. Clipboard history is not required.</string>
     <string name="remote_clipboard_unsupported">Update desktop Hex and use a Wayland desktop to receive clipboard text.</string>
     <string name="remote_clipboard_enable_desktop">On your computer, enable Labs → Receive clipboard.</string>
+    <string name="remote_send_text_action">Send to computer</string>
+    <string name="remote_send_text_setting">Send selected text</string>
+    <string name="remote_send_text_detail">Show Hex in the text-selection menu. Select text, then choose Send to computer to put it on your paired computer’s clipboard. Automatic clipboard sync is not required.</string>
+    <string name="remote_send_text_sending">Sending to computer…</string>
+    <string name="remote_send_text_sent">Sent to computer</string>
+    <string name="remote_send_text_failed">Could not send text. Check your connection, pairing and the computer’s Receive clipboard setting.</string>
+    <string name="remote_send_text_unpaired">Pair a computer in Hex Labs first.</string>
+    <string name="remote_send_text_invalid">Select non-empty text, up to 10,000 characters.</string>
 </resources>

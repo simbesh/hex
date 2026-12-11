@@ -216,3 +216,24 @@ used unchanged; this fork installs or starts no VPN.
   the Linux Labs golden and added focused clipboard-control goldens. Emulator
   preferences were restored and its temporary fixture app removed. Physical
   phone background/idle behaviour was not exercised in this validation.
+
+## Selected-text sending (2026-12-10)
+
+- Added Android `ACTION_PROCESS_TEXT` / `text/plain` handling with a **Send to
+  computer** label and a separate **Send selected text** Labs switch. Enabled
+  by default at the fork owner's explicit request. It sends directly to the
+  existing paired clipboard endpoint, independently of automatic clipboard sync.
+- `:app:testDebugUnitTest :app:assembleDebug` passed: 548 tests, no failures or
+  errors. New tests cover exact numeric/Unicode selections, blank/missing text,
+  wrong action/MIME type, embedded NULs and the 10,000-unit length limit.
+- Built ARM64 `ly.anoma.hex.remote`, version `0.2.3+simbesh.26`, code 26.
+  Verified its signing certificate matches the installed APK, installed via
+  ADB, and verified the installed version and unchanged pairing-preference hash.
+- Physical-phone explicit PROCESS_TEXT fixture delivery reached the desktop
+  byte-for-byte; the previous desktop clipboard was restored afterward. Invalid
+  action and MIME type did not change the desktop clipboard. Android's resolver
+  lists the new activity by default.
+- Samsung's shell rejected component-state changes; the attempted disable did
+  not change the setting. The phone was locked during settings visual inspection,
+  so the actual Samsung Manage apps toggle and Labs appearance remain unverified.
+  No device was woken or unlocked for that check. No new pairing was created.
