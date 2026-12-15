@@ -10,6 +10,8 @@ pub(crate) enum Modal {
     Vocabulary,
     Calls,
     HistoryStats,
+    /// General's Agent setup, from the Control with an agent card.
+    AgentSetup,
     #[cfg(hex_capture)]
     RoutingRules,
 }
@@ -22,8 +24,6 @@ pub(crate) enum Menu {
     InputSourceModel(usize),
     /// An input source's language in keyboard model switching.
     InputSourceLanguage(usize),
-    /// How long History keeps dictations.
-    HistoryRetention,
     /// The installed models History's Transcribe again offers.
     HistoryAgain,
     /// The language of Transcribe again's chosen model, for that run.
@@ -32,6 +32,10 @@ pub(crate) enum Menu {
     Variant,
     /// The selected meeting's overflow menu.
     MeetingActions,
+    /// The Recordings list's tag filter (Labs › Meeting tags).
+    MeetingTagFilter,
+    /// The language a meeting is transcribed again in.
+    MeetingAgainLanguage,
     /// The calendars meeting reminders read.
     Calendars,
     /// The transformations a mode can add (the Modes pane).
@@ -43,7 +47,4 @@ pub(crate) enum Menu {
     Pick(&'static str),
     /// A detected call provider's policy, by its row.
     Call(usize),
-    /// A saved Annotate auto-send rule's destination menu, by its row.
-    #[cfg(hex_capture)]
-    RoutingRule(usize),
 }

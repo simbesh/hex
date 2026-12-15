@@ -58,7 +58,9 @@ App and model downloads have different hosts. Managed networks may need to allow
   downloads and updates (`downloads.hex.kitlangton.dev` too for releases up to
   2.3.1, which reach it through a redirect).
 - GitHub release downloads and their asset delivery host for the alternative DMG
-  and, on macOS while Labs › Clean up what I say is on, its cleanup model.
+  and, on macOS while Clean up what I say is on and can run (Language is
+  English, or Auto with a model that reports the language it heard: Whisper,
+  Qwen3-ASR, or Cohere Transcribe 2), its cleanup model.
 - `huggingface.co` and its model download CDN for dictation-model setup.
   Where huggingface.co is blocked or slow, set `HF_ENDPOINT` to an HTTPS
   Hugging Face mirror (for example `HF_ENDPOINT=https://hf-mirror.com`) in
@@ -72,6 +74,11 @@ App and model downloads have different hosts. Managed networks may need to allow
   whitespace and trailing slashes are trimmed), but refuses an invalid value
   instead of falling back. Choosing a model file stays the
   fallback when no host is reachable.
+
+On Windows, Hex's HTTPS (downloads, update checks, transforms' `fetch`) asks
+Schannel for TLS 1.2 at most: through some managed proxies, TLS 1.3
+connections failed mid-download with `SEC_E_INVALID_TOKEN` (os error
+-2146893048) or a reset, while TLS 1.2 succeeded (#3593).
 
 On September 11, 2026, a HEAD request for the pinned default Parakeet Unified
 English artifact followed `huggingface.co` to `us.aws.cdn.hf.co` and returned
@@ -103,8 +110,14 @@ managed network:
   a Windows bypass list sends a host direct, the log says so and names the
   setting. Otherwise a host Hex reaches without a proxy isn't logged (on macOS
   that includes the network's exceptions list and PAC-only networks).
-  Downloads go in 8 MB ranged pieces with a 5 minute bound each, so a
-  stalled connection fails instead of hanging, and resume where they stopped.
+  Hex tries a host's addresses alternating IPv6 and IPv4, as browsers do,
+  so a network whose IPv6 route to one host is down (Windows lists IPv6
+  first) still connects over IPv4 instead of timing out (#3861).
+  Downloads go in ranged pieces over one kept-alive connection per host,
+  with a 5 minute bound each, so a stalled connection fails instead of
+  hanging, and resume where they stopped. Pieces start at 8 MB and double,
+  up to 64 MB, while each arrives within a minute; a failure starts over at
+  8 MB on a new connection.
 
 Observed on Linux: the speech detector, the update
 manifest, and a `fetch` worked directly, through mitmproxy with its root in

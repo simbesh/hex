@@ -1,5 +1,6 @@
 package ly.anoma.hex.remote
 
+import ly.anoma.hex.speech.DictationPlace
 import ly.anoma.hex.speech.DictationTimes
 import ly.anoma.hex.speech.Heard
 import ly.anoma.hex.speech.Recognizer
@@ -9,6 +10,14 @@ import java.util.concurrent.atomic.AtomicLong
 /** Remote choices are captured with the recording's options. Disabling the lab never redirects
  * an already recorded clip to a different machine. Local weights load only on an allowed fallback. */
 internal class RemoteSpeech(private val local: Recognizer) : Recognizer {
+    companion object {
+        /** Speech requested by another app must remain on this device, even while paired. */
+        fun forPlace(place: DictationPlace, local: Recognizer): Recognizer = when (place) {
+            DictationPlace.Recognizer, DictationPlace.SpeechRequest -> local
+            DictationPlace.Home, DictationPlace.Keyboard, DictationPlace.QuickSettings -> RemoteSpeech(local)
+        }
+    }
+
     private val abandoned = AtomicLong(-1)
     @Volatile private var active: Pair<Long, RemoteClient>? = null
     @Volatile private var localJob = -1L

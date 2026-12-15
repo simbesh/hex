@@ -20,7 +20,7 @@ use super::controls::{
     ButtonKind, DESCRIPTION, Highlight, METRICS, Paint, button, card, note, page, section,
     section_with, setting_row,
 };
-use super::lists::{LIST_COLUMN_PL, list_row, remove_button, source_list};
+use super::lists::{list_row, remove_button, source_list};
 use super::models::{self, Target};
 use super::{Menu, Ui};
 use crate::app_settings::{AppSettings, DictationMode};
@@ -99,8 +99,10 @@ impl Editor {
             (&mut self.prompt, old.prompt, next.prompt),
             (&mut self.deadline, old.deadline, next.deadline),
         ] {
-            if (!keep_drafts || field.text == before.text) && field.text != after.text {
-                *field = after;
+            // Saves trim, so a trailing space just typed isn't a change; a
+            // real one keeps the field's focus.
+            if (!keep_drafts || field.text == before.text) && field.text.trim() != after.text {
+                field.replace_text(after.text.clone());
             }
         }
         let values = |rows: &[(TextEdit, TextEdit)]| {
@@ -503,6 +505,14 @@ fn add_mode(ui: &mut Ui) {
     }
 }
 
+pub(super) fn cancel_delete(ui: &mut Ui, tx: &mut rune::Tx) -> bool {
+    let armed = ui.modes.delete_armed.take().is_some();
+    if armed {
+        tx.focus("delete-mode", tx.focus_visible());
+    }
+    armed
+}
+
 fn delete_mode(ui: &mut Ui) {
     let Selection::Custom(index) = ui.modes.selected else {
         return;
@@ -775,8 +785,8 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
         .label(tr("Add mode"))
         .on_press(add_mode)
         .build(p.k)
-        .key("add-mode");
-    let c = &p.k.c;
+        .key("add-mode")
+        .help(tr("Add mode"));
     let mut list = col().key("modes-list");
     list = list.child(mode_row(
         p,
@@ -812,25 +822,8 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
             Selection::Custom(index),
         ));
     }
-    let list = col()
-        .key("modes-column")
-        .w(LIST_WIDTH)
-        .h_full()
-        .pl(LIST_COLUMN_PL)
-        .pr(8.0)
-        .child(super::scroll_body(p.k, "modes-scroll", source_list(list)));
-    let body = row()
-        .key("modes-body")
-        .grow(1.0)
-        .shrink()
-        .child(list)
-        .child(
-            el().key("modes-rule")
-                .w(p.hair)
-                .h_full()
-                .fill(c.border_weak),
-        )
-        .child(detail(ui, p, layer));
+    let list = super::scroll_body(p.k, "modes-scroll", source_list(list));
+    let body = super::lists::split(p, "modes-body", LIST_WIDTH, list, detail(ui, p, layer));
     (vec![add], body)
 }
 
@@ -853,7 +846,7 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let Some(current) = mode(&ui.settings, selection) else {
         return el();
     };
-    let mut content = page("mode-detail-content");
+    let mut content = page(p, "mode-detail-content");
     content = content.child(basics(ui, p, selection, current, layer));
     content = content.child(corrections(ui, p));
     content = content.child(processing(ui, p, selection, current, layer));
@@ -868,7 +861,9 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                     "cancel-delete-mode",
                     tr("Cancel"),
                     ButtonKind::Secondary,
-                    |ui: &mut Ui, _| ui.modes.delete_armed = None,
+                    |ui: &mut Ui, tx| {
+                        cancel_delete(ui, tx);
+                    },
                 ))
                 .child(button(
                     p,
@@ -883,7 +878,10 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 "delete-mode",
                 tr("Delete mode"),
                 ButtonKind::Secondary,
-                |ui: &mut Ui, _| delete_mode(ui),
+                |ui: &mut Ui, tx| {
+                    delete_mode(ui);
+                    tx.focus("cancel-delete-mode", tx.focus_visible());
+                },
             )
         };
         content = content.child(row().key("delete-row").justify_end().child(action));
@@ -955,7 +953,7 @@ fn basics(
             Some(if ui.modes.focused_app_known {
                 tr("Switch when an app is frontmost")
             } else {
-                tr("Wayland doesn't report the frontmost app; these apply under X11")
+                tr("Wayland doesn't report the frontmost app. These apply under X11.")
             }),
             chips,
         ),
@@ -1083,7 +1081,7 @@ pub(super) fn application_picker(
                 .on_press(move |ui: &mut Ui| add_application(ui, name.clone()))
                 .child(match ui.modes.icon(&application.path) {
                     Some(icon) => application_icon("icon", &icon, ICON_SIZE),
-                    None => monogram(p, &application.name),
+                    None => monogram(p, &application.name, ICON_SIZE),
                 })
                 .child(
                     col()
@@ -1179,21 +1177,21 @@ fn choose_file_button(p: Paint) -> El {
 }
 
 pub(super) fn application_icon(key: impl Into<String>, icon: &rune::Pixels, size: f32) -> El {
-    el().key(key)
+    el().key(key.into())
         .size(size, size)
         .pixels_fit(icon, rune::SurfaceFit::Fit)
 }
 
 /// An app's initial on a tinted square, while its icon loads or when it has
 /// none.
-pub(super) fn monogram(p: Paint, name: &str) -> El {
+pub(super) fn monogram(p: Paint, name: &str, size: f32) -> El {
     let letter = name
         .chars()
         .find(|c| c.is_alphanumeric())
         .map_or("?".into(), |c| c.to_uppercase().to_string());
     row()
         .key("monogram")
-        .size(24.0, 24.0)
+        .size(size, size)
         .center()
         .radius(p.k.radius.sm)
         .fill(p.k.c.layer_03)
@@ -1226,7 +1224,7 @@ fn corrections(ui: &Ui, p: Paint) -> El {
             row()
                 .key(format!("correction{index}"))
                 .px(METRICS.row_px)
-                .py(6.0)
+                .min_h(METRICS.row_h)
                 .gap(8.0)
                 .center_y()
                 .child(
@@ -1241,7 +1239,7 @@ fn corrections(ui: &Ui, p: Paint) -> El {
                         .grow(1.0)
                         .shrink(),
                 )
-                .child(text("→").key("arrow").font(p.k.ty.ui).color(p.faint()))
+                .child(text("→").key("arrow").font(p.k.ty.ui).color(p.muted()))
                 .child(
                     TextInput::new(output)
                         .placeholder(tr("Replacement (e.g. OpenCode)"))
@@ -1261,7 +1259,7 @@ fn corrections(ui: &Ui, p: Paint) -> El {
                 )),
         );
     }
-    section_with(p, "corrections", tr("Corrections"), add.mr(-4.0), rows)
+    section_with(p, "corrections", tr("Corrections"), add, rows)
 }
 
 fn processing(
@@ -1276,7 +1274,7 @@ fn processing(
             p,
             "processing-enabled",
             None,
-            tr("OpenCode transformation"),
+            tr("Rewrite with OpenCode"),
         );
         let mut rows = vec![row];
         rows.extend(neutral_voice::row(ui, p));
@@ -1296,14 +1294,16 @@ fn processing(
         })
         .build(p.k)
         .key("processing-toggle")
-        .label(tr("OpenCode transformation"));
-    let reason = (!can_toggle)
-        .then(|| models::unavailable_reason(ui, OpenCodeFeature::Transformation))
-        .flatten();
+        .label(tr("Rewrite with OpenCode"));
+    let reason = if can_toggle {
+        Some(tr("Sends the transcript to your OpenCode model"))
+    } else {
+        models::unavailable_reason(ui, OpenCodeFeature::Transformation)
+    };
     let mut rows = vec![setting_row(
         p,
         "processing-enabled",
-        tr("OpenCode transformation"),
+        tr("Rewrite with OpenCode"),
         reason,
         toggle,
     )];
@@ -1332,7 +1332,7 @@ fn processing(
                 .key("instructions")
                 .px(METRICS.row_px)
                 .py(8.0)
-                .gap(6.0)
+                .gap(METRICS.label_gap)
                 .child(
                     text(tr("Instructions"))
                         .key("title")
@@ -1340,18 +1340,11 @@ fn processing(
                         .color(p.text()),
                 )
                 .child(
-                    text(tr(
-                        "System instructions for rewriting dictation in this mode",
-                    ))
-                    .key("description")
-                    .font(DESCRIPTION)
-                    .color(p.muted()),
-                )
-                .child(
                     TextArea::new(&ui.modes.editor.prompt)
                         .placeholder(tr("Describe how OpenCode should rewrite your dictation…"))
                         .rows(4)
                         .width(None)
+                        .return_inserts_newline(true)
                         .on_edit(|ui: &mut Ui| &mut ui.modes.editor.prompt)
                         .build(p.k)
                         .key("prompt"),
@@ -1367,8 +1360,7 @@ fn processing(
 // ---------------------------------------------------------------------------
 // Fixture
 
-/// Representative modes: a chat mode with corrections, rewriting, and
-/// transformations, and an empty one.
+/// Representative modes: a configured chat mode and an empty one.
 pub(super) fn fixture(ui: &mut Ui) {
     let mut chat = ui.settings.dictation_processing.default_mode.clone();
     chat.name = "Chat".into();
@@ -1424,8 +1416,7 @@ pub(super) fn fixture_catalog(ui: &mut Ui) {
         ),
         app("Zed", "/usr/share/applications/dev.zed.Zed.desktop"),
     ]);
-    // Stand-in icons, so renders never depend on the host's installed apps.
-    // Zed has none and keeps its monogram.
+    // Stand-in icons avoid host dependencies; Zed keeps its monogram.
     let cache = ui
         .modes
         .icon_cache
@@ -1531,6 +1522,23 @@ mod tests {
         assert_eq!(saved.post_processing.deadline_seconds, 17);
     }
 
+    /// A draft's save trims what it saves; the field keeps its focus and the
+    /// trailing space just typed.
+    #[test]
+    fn a_draft_save_keeps_the_typing_in_its_field() {
+        let mut ui = Ui::with(settings(), super::super::Service::Fixture(Vec::new()));
+        ui.modes.select_in(&ui.settings, Selection::Custom(1));
+        ui.modes.editor.name.text = "Second ".into();
+        ui.modes.editor.prompt.text = "Keep it ".into();
+        ui.modes.editor.prompt.focused = true;
+        assert!(ui.flush_drafts());
+        let saved = &ui.settings.dictation_processing.modes[1];
+        assert_eq!(saved.post_processing.prompt, "Keep it");
+        assert_eq!(ui.modes.editor.name.text, "Second ");
+        assert_eq!(ui.modes.editor.prompt.text, "Keep it ");
+        assert!(ui.modes.editor.prompt.focused);
+    }
+
     #[test]
     fn adding_a_correction_focuses_the_one_row_the_save_adopted() {
         let mut ui = Ui::with(settings(), super::super::Service::Fixture(Vec::new()));
@@ -1628,5 +1636,23 @@ mod tests {
         assert!(!reorder_transformation(&mut transformations, "one", 0));
         assert!(!reorder_transformation(&mut transformations, "missing", 1));
         assert_eq!(transformations, ["one", "two"]);
+    }
+
+    #[test]
+    fn return_inserts_newline_in_mode_instructions() {
+        let mut rt = super::super::accessibility_tests::runtime("modes");
+        rt.update(|ui, _| {
+            ui.modes.editor.prompt = TextEdit::new("First paragraph");
+            ui.modes.editor.prompt.focused = true;
+        });
+        rt.settle_all();
+        rt.frame(0.0);
+        rt.key(rune::KeyEvent {
+            key: rune::Key::Enter,
+            mods: rune::Mods::default(),
+        });
+        rt.settle_all();
+        rt.frame(0.0);
+        assert_eq!(rt.state.modes.editor.prompt.text, "First paragraph\n");
     }
 }

@@ -13,6 +13,7 @@ use crate::model::{
 
 #[path = "capture/candidates.rs"]
 mod candidates;
+mod finish;
 pub use candidates::CandidateBuffer;
 #[cfg(target_os = "macos")]
 #[path = "capture/macos_recording.rs"]
@@ -263,49 +264,10 @@ pub enum AudioIn {
     Microphone,
 }
 
-/// How a screen capture's movie is recorded (macOS; elsewhere always compact).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum MovieQuality {
-    #[default]
-    Compact,
-    Full(MovieSize),
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct MovieSize {
-    pub one_x: bool,
-    pub long_edge: Option<u32>,
-    pub fps: u32,
-    pub quality: u8,
-    pub system_audio: bool,
-}
-
-impl Default for MovieSize {
-    fn default() -> Self {
-        Self {
-            one_x: false,
-            long_edge: None,
-            fps: 60,
-            quality: 70,
-            system_audio: false,
-        }
-    }
-}
-
-impl MovieSize {
-    pub fn long_edge_for(self, points: (f64, f64)) -> Option<u32> {
-        let longest = points.0.max(points.1);
-        let one_x =
-            (self.one_x && longest.is_finite() && longest >= 1.0).then(|| longest.round() as u32);
-        match (one_x, self.long_edge) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
-    }
-}
-
+mod movie;
 mod start;
 mod token;
+pub use movie::{MovieCodec, MovieQuality, MovieSize};
 pub use start::Start;
 pub use token::{OutputBounds, PortalToken};
 
@@ -1086,9 +1048,8 @@ impl SharedCaptureTelemetry {
     }
 
     pub fn finish_active_laser(&self, _ax_point: Option<(f64, f64)>) {
-        if let Some(mut laser) = unpoison(&self.active_laser).take()
-            && !laser.pts.is_empty()
-        {
+        let laser = unpoison(&self.active_laser).take();
+        if let Some(mut laser) = laser.filter(|laser| !laser.pts.is_empty()) {
             if let Some(last) = laser.pts.as_chunks::<3>().0.last() {
                 let lx = last[0] as f32 / SCALE as f32;
                 let ly = last[1] as f32 / SCALE as f32;
@@ -1110,9 +1071,8 @@ impl SharedCaptureTelemetry {
         *unpoison(&self.drag_start) = None;
         *unpoison(&self.shift_press) = None;
         self.finish_active_laser(None);
-        if let Some(ink) = unpoison(&self.live_ink).take()
-            && is_real_ink(&ink)
-        {
+        let ink = unpoison(&self.live_ink).take();
+        if let Some(ink) = ink.filter(is_real_ink) {
             unpoison(&self.strokes).push(ink);
         }
         let events = std::mem::take(&mut *unpoison(&self.events));
@@ -1255,11 +1215,14 @@ impl SharedCaptureTelemetry {
     }
 
     pub fn ink_snapshot(&self) -> InkSnapshot {
+        let strokes = unpoison(&self.strokes).clone();
+        let live = unpoison(&self.live_ink).clone();
+        let laser = unpoison(&self.active_laser).clone();
         InkSnapshot {
             target: *unpoison(&self.target_frame),
-            strokes: unpoison(&self.strokes).clone(),
-            live: unpoison(&self.live_ink).clone(),
-            laser: unpoison(&self.active_laser).clone(),
+            strokes,
+            live,
+            laser,
             glow: self.start_glow.load(Ordering::Acquire),
         }
     }
@@ -1353,9 +1316,8 @@ fn track_shift_ink_at(
         }
     } else if !pure_shift && prev_shift_ink {
         telemetry.shift_held.store(false, Ordering::Release);
-        if let Some(stroke) = unpoison(&telemetry.live_ink).take()
-            && is_real_ink(&stroke)
-        {
+        let stroke = unpoison(&telemetry.live_ink).take();
+        if let Some(stroke) = stroke.filter(is_real_ink) {
             unpoison(&telemetry.strokes).push(stroke);
             let _ = telemetry.ui_sender.try_send(Event::RequestSnapshot);
         }
@@ -1426,7 +1388,7 @@ pub fn write_bundle_files(
                 })
             })
             .collect();
-        crate::render::save_png(contact_sheet, &out_dir.join(&bundle.contact_sheet))?;
+        crate::contact_sheet::save(contact_sheet, &out_dir.join(&bundle.contact_sheet))?;
         for worker in workers {
             worker
                 .join()
@@ -2035,179 +1997,6 @@ fn window_mode_pid(
     }
 }
 
-impl SealedCapture {
-    pub fn dir(&self) -> &Path {
-        &self.dir
-    }
-
-    pub fn target(&self) -> &TargetInfo {
-        &self.target
-    }
-
-    pub fn started_at_boot_ns(&self) -> u64 {
-        self.t0_boot_ns
-    }
-
-    pub fn route_context(&self) -> &RouteContext {
-        &self.route_hint
-    }
-
-    pub fn cancel(self) {
-        if let SealedSource::Screen { recording, .. } = self.source {
-            recording.discard();
-        }
-        if let Err(error) = std::fs::remove_dir_all(&self.dir) {
-            self.host
-                .log(&format!("could not remove {}: {error}", self.dir.display()));
-        }
-        self.host.emit(Event::Progress {
-            bundle: self.dir,
-            stage: Stage::Cancelled,
-        });
-    }
-
-    pub fn finish(self, external_audio: Option<crate::audio::RecordedAudio>) -> Result<Finished> {
-        let bundle_dir = self.dir.clone();
-        let route_hint = self.route_hint;
-        let flags = self.flags;
-        let events = self.events;
-        let strokes = self.strokes;
-        let result = match self.source {
-            SealedSource::Phone(stopped) => {
-                let finalized = stopped.and_then(|mut recording| {
-                    for flag in flags {
-                        if flag >= recording.offset_ms {
-                            recording.flags.push(flag - recording.offset_ms);
-                        }
-                    }
-                    let narration = if self.host_narration {
-                        self.host.emit(Event::Progress {
-                            bundle: bundle_dir.clone(),
-                            stage: Stage::Transcribing,
-                        });
-                        Some(crate::phone::HostNarration {
-                            audio: external_audio
-                                .map(|audio| audio.since(recording.offset_ms))
-                                .transpose()?,
-                            transcriber: self.transcriber.as_deref(),
-                        })
-                    } else {
-                        None
-                    };
-                    crate::phone::finalize_live_capture_for_config(
-                        &bundle_dir,
-                        recording,
-                        events,
-                        strokes,
-                        self.note,
-                        Some(&self.engine_cfg),
-                        narration,
-                    )
-                });
-                if let Err(error) = &finalized {
-                    self.host.log(&format!("iPhone capture failed: {error:#}"));
-                }
-                finalized.map(|(dir, bundle, summary)| {
-                    let words = crate::transcribe::word_count(&bundle.transcript);
-                    let duration_ms = bundle.duration_ms;
-                    let missing_transcript = bundle
-                        .transcript
-                        .missing
-                        .as_ref()
-                        .map(|m| m.reason.clone())
-                        .or_else(|| {
-                            (bundle.transcript.text.trim().is_empty() && bundle.audio.is_none())
-                                .then(|| "no_audio".to_owned())
-                        });
-                    Finished {
-                        dir,
-                        bundle,
-                        summary,
-                        words,
-                        duration_ms,
-                        route_hint,
-                        gaps: 0,
-                        missing_transcript,
-                    }
-                })
-            }
-            SealedSource::Screen {
-                recording,
-                activity,
-            } => {
-                let recorded_audio = external_audio;
-                let gaps = recorded_audio.as_ref().map_or(0, |a| a.gaps.len());
-                let had_audio_samples = recorded_audio
-                    .as_ref()
-                    .is_some_and(|a| a.sample_count() > 0 || !a.wav_bytes.is_empty());
-                let duration_ms = recording.duration_ms;
-                self.host.emit(Event::Progress {
-                    bundle: bundle_dir.clone(),
-                    stage: Stage::Transcribing,
-                });
-                let finalized = if self.clip {
-                    crate::pipeline::finalize_clip_bundle(
-                        &bundle_dir,
-                        self.target,
-                        recording,
-                        recorded_audio,
-                        self.note,
-                        self.transcriber.as_deref(),
-                    )
-                } else {
-                    crate::pipeline::finalize_capture_bundle_for_config(
-                        &bundle_dir,
-                        self.target,
-                        recording,
-                        strokes,
-                        events,
-                        flags,
-                        recorded_audio,
-                        self.note,
-                        activity,
-                        self.transcriber.as_deref(),
-                        Some(&self.engine_cfg),
-                    )
-                };
-                finalized.map(|(dir, bundle, summary)| {
-                    let words = crate::transcribe::word_count(&bundle.transcript);
-                    let missing_transcript = bundle
-                        .transcript
-                        .missing
-                        .as_ref()
-                        .map(|m| m.reason.clone())
-                        .or_else(|| {
-                            (bundle.transcript.text.trim().is_empty()
-                                && bundle.audio.is_none()
-                                && !had_audio_samples)
-                                .then(|| "no_audio".to_owned())
-                        });
-                    Finished {
-                        dir,
-                        bundle,
-                        summary,
-                        words,
-                        duration_ms,
-                        route_hint,
-                        gaps,
-                        missing_transcript,
-                    }
-                })
-            }
-        };
-
-        self.host.emit(Event::Progress {
-            bundle: bundle_dir,
-            stage: if result.is_ok() {
-                Stage::Done
-            } else {
-                Stage::Failed
-            },
-        });
-        result
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2259,7 +2048,7 @@ mod tests {
         let frames = recording.frames;
         assert_eq!(frames.len(), 1);
         assert_eq!(frames[0].t_ms, 42);
-        assert_eq!(frames[0].rgba, vec![1, 2, 3, 255]);
+        assert_eq!(frames[0].rgba.as_slice(), &[1, 2, 3, 255]);
         assert_eq!(
             recording.video.and_then(Movie::wait),
             Some((path.clone(), 120))
@@ -2641,6 +2430,12 @@ mod tests {
         assert!(dir.join("scrawl.json").is_file());
         assert!(dir.join("summary.md").is_file());
         assert!(dir.join("audio.wav").is_file());
+        let bundle = crate::bundle::read_manifest(&dir).unwrap();
+        assert_eq!(bundle.contact_sheet, "contact-sheet.webp");
+        let sheet = std::fs::read(dir.join(&bundle.contact_sheet)).unwrap();
+        assert_eq!(&sheet[8..12], b"WEBP");
+        assert!(!dir.join("frames-full").exists());
+        assert!(!dir.join("contact-sheet-full.png").exists());
         assert_eq!(
             *host.stages.lock().unwrap(),
             vec![Stage::Stopping, Stage::Transcribing, Stage::Done]
@@ -2962,5 +2757,43 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn ending_a_stroke_releases_live_ink_before_it_waits_on_strokes() {
+        let telemetry = session(800.0, 600.0);
+        telemetry.track_ink_at(0, (100.0, 100.0), true);
+        telemetry.track_ink_at(16, (200.0, 160.0), true);
+        telemetry.track_ink_at(32, (300.0, 220.0), true);
+        assert!(
+            unpoison(&telemetry.live_ink)
+                .as_ref()
+                .is_some_and(is_real_ink)
+        );
+
+        // Hold `strokes` as the overlay does while it snapshots; the input
+        // thread ending the stroke must free `live_ink` before waiting.
+        let strokes = unpoison(&telemetry.strokes);
+        let input = Arc::clone(&telemetry);
+        let ender = thread::spawn(move || input.track_ink_at(48, (300.0, 220.0), false));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let freed = loop {
+            if let Ok(live) = telemetry.live_ink.try_lock()
+                && live.is_none()
+            {
+                break true;
+            }
+            if Instant::now() > deadline {
+                break false;
+            }
+            thread::yield_now();
+        };
+        drop(strokes);
+        ender.join().unwrap();
+        assert!(
+            freed,
+            "ending a stroke held live_ink while waiting on strokes"
+        );
+        assert_eq!(unpoison(&telemetry.strokes).len(), 1);
     }
 }

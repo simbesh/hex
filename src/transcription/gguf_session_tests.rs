@@ -150,26 +150,119 @@ fn only_a_completed_run_inside_the_window_counts_as_recent() {
 }
 
 #[test]
-fn a_decode_stopped_for_repeating_keeps_its_text_and_truncation_still_fails() {
+fn a_discrete_gpu_prewarms_after_a_few_idle_seconds() {
+    // NVIDIA's Runtime D3 suspends a hybrid laptop's GPU after about 8 s, so
+    // its window ends before then; the CPU and integrated GPUs keep a minute.
+    let discrete = recent_run_window(true);
+    assert!(discrete < Duration::from_secs(8), "{discrete:?}");
+    assert_eq!(recent_run_window(false), RECENT_RUN);
+    let now = Instant::now();
+    assert!(!ran_within(
+        Some(now - Duration::from_secs(10)),
+        now,
+        discrete
+    ));
+}
+
+#[test]
+fn a_recording_rewarms_a_discrete_gpu_before_it_can_suspend() {
+    let start = Instant::now();
+    assert!(prewarm_due(None, start), "the first prewarm goes at once");
+    assert!(!prewarm_due(
+        Some(start),
+        start + Duration::from_millis(1_999)
+    ));
+    assert!(prewarm_due(Some(start), start + PREWARM_RESEND));
+
+    // A recording that starts just inside the window (its first prewarm is
+    // skipped) and lasts 30 s: simulate the sends and the engine's gate.
+    let mut last_run = start - Duration::from_millis(3_900);
+    let mut last_sent = None;
+    let mut longest_gap = Duration::ZERO;
+    let mut now = start;
+    while now < start + Duration::from_secs(30) {
+        if prewarm_due(last_sent, now) {
+            last_sent = Some(now);
+            if !ran_within(Some(last_run), now, recent_run_window(true)) {
+                last_run = now;
+            }
+        }
+        longest_gap = longest_gap.max(now - last_run);
+        now += Duration::from_millis(20);
+    }
+    assert!(
+        longest_gap < Duration::from_secs(8),
+        "the GPU went {longest_gap:?} without a run"
+    );
+    // The CPU and integrated GPUs stay idle: every repeat is a no-op.
+    assert!(ran_within(
+        Some(start),
+        start + Duration::from_secs(30),
+        recent_run_window(false)
+    ));
+}
+
+#[test]
+fn recoverable_decode_outcomes_salvage_partials_and_short_chunks() {
     let transcript = |text: &str| {
         Some(Box::new(transcribe_cpp::Transcript {
             text: text.into(),
             ..Default::default()
         }))
     };
-    let repeated = keep_repetition_partial(Err(transcribe_cpp::Error::OutputRepetition {
-        message: "loop".into(),
-        partial: transcript("send it now"),
-    }));
+    let repeated = salvage_recoverable_outcome(
+        Err(transcribe_cpp::Error::OutputRepetition {
+            message: "loop".into(),
+            partial: transcript("send it now"),
+        }),
+        RunKind::Transcript,
+    );
     assert_eq!(repeated.unwrap().text, "send it now");
-    let truncated = keep_repetition_partial(Err(transcribe_cpp::Error::OutputTruncated {
-        message: "budget".into(),
-        partial: transcript("send it"),
-    }));
+
+    let truncated = salvage_recoverable_outcome(
+        Err(transcribe_cpp::Error::OutputTruncated {
+            message: "512-token cap".into(),
+            partial: transcript("send it"),
+        }),
+        RunKind::Transcript,
+    );
+    assert_eq!(truncated.unwrap().text, "send it");
+
+    let truncated_without_partial = salvage_recoverable_outcome(
+        Err(transcribe_cpp::Error::OutputTruncated {
+            message: "512-token cap".into(),
+            partial: None,
+        }),
+        RunKind::Transcript,
+    );
     assert!(matches!(
-        truncated,
+        truncated_without_partial,
         Err(transcribe_cpp::Error::OutputTruncated { .. })
     ));
+
+    let warmup_truncated = salvage_recoverable_outcome(
+        Err(transcribe_cpp::Error::OutputTruncated {
+            message: "budget".into(),
+            partial: transcript("echo"),
+        }),
+        RunKind::Warmup,
+    );
+    assert!(matches!(
+        warmup_truncated,
+        Err(transcribe_cpp::Error::OutputTruncated { .. })
+    ));
+
+    let too_short = salvage_recoverable_outcome(
+        Err(transcribe_cpp::Error::InputTooShort("12 ms".into())),
+        RunKind::Transcript,
+    );
+    assert!(too_short.unwrap().text.is_empty());
+
+    let backend = salvage_recoverable_outcome(
+        Err(transcribe_cpp::Error::Backend("device lost".into())),
+        RunKind::Transcript,
+    );
+    assert!(matches!(backend, Err(transcribe_cpp::Error::Backend(_))));
 }
 
 #[test]
@@ -685,13 +778,30 @@ fn only_a_prompt_run_corrects_sounds_like_spellings() {
     ] {
         let expected = matches!(slot, VocabularySlot::Prompt(_));
         assert_eq!(
-            corrects_sounds_like(slot, RunKind::Transcript),
+            corrects_sounds_like(slot, RunKind::Transcript, false),
             expected,
             "{slot:?}"
         );
-        assert!(
-            !corrects_sounds_like(slot, RunKind::Warmup),
-            "a warm-up reads no vocabulary and corrects nothing"
-        );
+        for spellings_only in [false, true] {
+            assert!(
+                !corrects_sounds_like(slot, RunKind::Warmup, spellings_only),
+                "a warm-up reads no vocabulary and corrects nothing"
+            );
+        }
     }
+}
+
+#[test]
+fn a_spellings_only_model_corrects_without_a_vocabulary_slot() {
+    assert!(corrects_sounds_like(
+        VocabularySlot::None,
+        RunKind::Transcript,
+        true
+    ));
+    // Parakeet's engine already swaps the exact spelling.
+    assert!(!corrects_sounds_like(
+        VocabularySlot::Bias,
+        RunKind::Transcript,
+        true
+    ));
 }

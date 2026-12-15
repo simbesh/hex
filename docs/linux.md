@@ -6,7 +6,7 @@ with ALSA compatibility. Inference uses Vulkan when available and can fall back
 to the CPU. A GPU that hangs or fails while transcribing is remembered for
 its current driver, and Auto transcribes on the CPU on it until the driver
 changes. An integrated GPU slow enough to miss streaming deadlines is timed
-against the CPU once, and Auto keeps whichever is faster. General › Advanced ›
+against the CPU once, and Auto keeps whichever is faster. General ›
 **Speech engine** picks Auto, GPU, or CPU
 (`hex settings set transcription_device cpu`). The window still needs a Vulkan driver, even with CPU
 inference; `vulkan-icd-loader` alone is not a driver. Install a driver for your GPU
@@ -31,6 +31,21 @@ protocol (wlroots compositors, niri) and the desktop's RemoteDesktop portal
 elsewhere (KDE, GNOME). Shortcuts are general: the desktop's GlobalShortcuts portal when it has one, otherwise
 your desktop's own keybindings running `hex` commands (see
 [Shortcuts](#shortcuts)).
+
+With **Labs › Compositor shortcuts** on (`labs.compositor_shortcuts`, off by
+default), a Wayland compositor that advertises `xx_hotkey_manager_v1`
+(wayland-protocols' experimental `xx-hotkey-v1`; Hyprland 0.57 and newer)
+binds the shortcuts instead of the portal: Hex asks for exactly the keys
+Settings records, each as an unshifted keysym plus the modifiers, and the
+compositor answers `bound` or `denied` and then sends presses and releases.
+Settings shows a bound key as granted and a denied or revoked one as not
+granted; the compositor's reason goes to the log. The bindings live only as
+long as the listener's own Wayland connection, so stopping Hex releases every
+key and nothing is written to the compositor's config. Escape and mouse
+buttons stay unbound, as on the portal. Without the protocol, or with the lab
+off, the portal path above runs unchanged. Settings › Labs lists the card only
+where the compositor offers the protocol (or while it is on). The `xx-`
+namespace is experimental and will likely be renamed when it is stabilised.
 
 With **Labs › Live typing** on (`labs.live_typing`, off by default), a hotkey
 dictation's provisional words are an underlined input-method preedit in the
@@ -108,6 +123,9 @@ The window opens at 980×760 logical pixels and floats on tiling window
 managers with no window rule: it maps with its minimum size equal to its
 maximum, which sway, Hyprland, niri, and X11 managers such as i3 float, then
 drops the maximum so you can resize it down to 860×560 or up to any size.
+When the smallest connected screen can't fit 980×760 with room for a panel
+(a 1920×1080 screen at 1.6× is 1200×675), a closed window opens as large as
+fits that screen instead, never under 860×560.
 macOS and Windows open the same resizable window.
 
 Settings live in `settings.json` in Hex's data directory, the same file macOS
@@ -290,6 +308,10 @@ curl -fsSL https://anoma.ly/hex/files/install-linux.sh | sh -s -- uninstall
 ```
 
 or, with a saved copy of the installer, `sh install-linux.sh uninstall`.
+If you use Hex's GNOME keyboard shortcuts (GNOME 46 and older), first choose
+Settings › Desktop shortcuts › **Remove** so Hex takes its entries out of
+GNOME Settings › Keyboard › Custom Shortcuts; stopping Hex leaves them in
+place.
 
 ### Upgrading from 2.3.1
 
@@ -416,6 +438,29 @@ on the shortcut press without pre-roll. **While dictating** can mute the default
 output through `wpctl` (PipeWire) or `pactl` (PulseAudio), or pause playing
 MPRIS media players over D-Bus, once the hold passes 300 ms, so shortcut chords
 and short taps never do; Hex restores only what it changed.
+General's **Microphone** list and `hex devices` name the sound server's
+microphones when `pactl` can list them (PipeWire's PulseAudio server or
+PulseAudio), since the sound server holds the cards and ALSA's own devices for
+them would not open. Hex opens ALSA's default device and moves its own stream
+to the microphone you picked. Without `pactl`, the list names ALSA's devices.
+A microphone saved earlier under an ALSA name stays chosen and opens as before.
+While a picked microphone won't open (or Hex's stream can't be moved to it),
+System default records and Hex keeps trying the picked one every few seconds,
+warning once rather than on every try.
+This needs ALSA's default device to go through the sound server
+(`pipewire-alsa`, or PulseAudio's ALSA plugin). Without it, ALSA's default is a
+sound card (the first one, unless ALSA's configuration names another), so
+neither a picked microphone nor System default records from the microphone
+named. Hex notices when the sound server lists none of its streams after an
+open; General lists the inputs again, and the **Microphone** row says so and
+suggests installing `pipewire-alsa`, then restarting Hex (#3970).
+A dictation whose microphone stops mid-recording keeps the audio heard before
+the loss, as on macOS and Windows: it is transcribed, kept in History and for
+Paste last dictation, and copied instead of pasted (never with Live typing or a
+YOLO Return), since whatever stopped the microphone may have moved focus. A
+press still under the hold threshold reopens the microphone for the same press,
+and one with nothing worth keeping fails as before (#3939).
+
 Cancelling shortcut capture preserves the old binding unless the new binding
 has already been saved; listening resumes only if it was previously running.
 
@@ -444,7 +489,7 @@ only. Pick that microphone in General's **Microphone** list, or make it the
 system's default input (for example with `wpctl set-default`), so nothing
 opens the headset's microphone.
 
-General › Advanced's Bluetooth option (`avoid_bluetooth_microphone`, on by
+General › Dictation's Bluetooth option (`avoid_bluetooth_microphone`, on by
 default) helps only part of the way:
 
 - It applies only while the microphone is **System default** and the default
@@ -472,8 +517,11 @@ AirPods stem media and noise-control gestures intact and capturing pre-press
 words from AirPods' hardware ring buffer on shortcut press. **System default**
 uses connected AirPods unless an external USB or FireWire microphone is the
 system default, and General › **Microphone** also lists `<Name> (AirPods Direct)`
-for explicit selection. Turning the lab off closes every socket and background
-worker immediately.
+for explicit selection. If the AirPods refuse, cancel, or time out a microphone
+start on every retry, Hex fails that start and routes dictation to the regular
+PipeWire input for the next two minutes (or until the AirPods reconnect), so
+dictation keeps working over the hands-free profile instead of failing every
+take. Turning the lab off closes every socket and background worker immediately.
 
 ## Shortcuts
 
@@ -499,10 +547,17 @@ dictation rules:
   install replaces it); if the portal still can't find it, restart the portal with
   `systemctl --user restart xdg-desktop-portal`. Run `hex service` directly:
   a setgid wrapper such as `newgrp`, once used to grant input-device access,
-  makes the portal refuse Hex. The desktop delivers the keys to Hex, not to the
-  focused application. On GNOME and KDE Plasma, new setups dictate with Ctrl+Alt+Space,
+  makes the portal refuse Hex. The desktop delivers the shortcut's key to Hex,
+  not to the focused application, but the modifiers you hold with it (Ctrl,
+  Alt, Shift, Super) still reach that application. On GNOME and KDE Plasma, new setups dictate with Ctrl+Alt+Space,
   because GNOME keeps Alt+Space for the window menu and Plasma for KRunner; Settings warns when a shortcut uses a key GNOME
-  keeps for itself. Keys you change in GNOME Settings › Keyboard work at once,
+  keeps for itself. Apps with a menu bar that Alt opens (Electron apps such as
+  VS Code or OpenCode desktop) see Alt pressed and released alone, move focus
+  to their menu, and the paste lands there instead of the text field, while
+  Hex still logs it as pasted (#3686, the same leak as Hyprland's below). If
+  that happens, record a dictation shortcut without Alt, such as
+  Ctrl+Shift+Space, and likewise for Paste last dictation (Ctrl+Alt+V by
+  default). Keys you change in GNOME Settings › Keyboard work at once,
   and Hex's Settings and `hex status --json` show them. Annotate's shortcut (F9
   by default) sits under the dictation shortcut in General. **Disable** (General or the tray) keeps Hex disabled
   across restarts until you enable it again. On GNOME, Disable also removes
@@ -581,8 +636,17 @@ into GNOME Settings › Keyboard › Custom Shortcuts with your shortcuts:
 dictation toggles), `hex paste-last`, `hex typed-text` while Transform typed
 text is on and its shortcut is bound, and `hex annotate toggle` while Annotate
 is on. Hex removes them while it's disabled and puts them back when you enable
-it; **Remove** takes them out for good. Keys you change in GNOME Settings stay.
-Hex never touches your other custom shortcuts.
+it; **Remove** takes them out for good. Quitting, restarting, or updating Hex
+leaves them in place (they do nothing while Hex isn't running), and Hex writes
+only entries that changed. Before uninstalling Hex, choose **Remove** so its
+entries don't stay behind. Keys you change in GNOME Settings stay. Hex never
+touches your other custom shortcuts.
+
+If GNOME custom shortcuts stop firing while their commands still work from a
+terminal, and `journalctl --user` shows `gsd-media-keys` logging `Could not
+find accelerator for accel id`, GNOME's shortcut daemon is holding a stale
+key. Restart it with `pkill gsd-media-keys; systemctl --user start
+org.gnome.SettingsDaemon.MediaKeys.target`.
 
 `hex dictation stop --print` stops the same way, then waits up to 60 s and
 writes the transcript to stdout instead of pasting it, after the same
@@ -633,7 +697,9 @@ without the window open: a Rune overlay that is a layer-shell surface on
 Wayland and an override-redirect window on X11. On a Wayland compositor without
 layer-shell (GNOME), only the pill opens on XWayland, as that X11 window with an
 empty input shape on the primary monitor; the rest of Hex, including the window
-and portal shortcuts, stays on Wayland. It needs the window's event
+and portal shortcuts, stays on Wayland. With layer-shell the compositor places
+the pill on the focused monitor at each recording's start; on X11 it opens on
+the monitor under the pointer and follows it. It needs the window's event
 loop, so it is unavailable when the window cannot start (no display or GPU)
 and in `hex dictate`. **Recording indicator** places it at the top or bottom of the
 screen, or turns it off.

@@ -8,9 +8,14 @@ use crate::app_settings::RecordKind;
 use crate::capture_host::{CaptureCommand, CaptureControl, CaptureTarget};
 use crate::desktop::overlay_dock::{self, Claim, Surface};
 use crate::rune_ui::capture_capsule::picker::unified::{
-    AnnotateAim, Bar, BarAction, resolve_window_under_pointer,
+    AnnotateAim, Bar, BarAction, RecordOptions, resolve_window_under_pointer,
 };
 use crate::rune_ui::capture_capsule::toolbar;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Whether the bar's Options are open, as the bar last said: the session tap
+/// reads it off the main thread, so Escape closes them before the picker.
+static OPTIONS_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// Whether Annotate / screen recording actions are currently available in the
 /// unified picker (Annotate enabled and no capture already recording).
@@ -30,55 +35,84 @@ pub(super) fn open_record() -> bool {
 /// Stages picker session `id` on the main thread, transitioning `FRONT` from
 /// `PickerAsking` to `PickerReady` at the moment the session configures so keys
 /// and Shift cannot fire against an invisible picker.
-pub(super) fn stage_session(id: u64) {
+pub(super) fn stage_session(
+    id: u64,
+    opened: std::time::Instant,
+    fast_path: bool,
+    delay: u32,
+    opening: super::freeze::Opening,
+) {
+    let frames = opening.frames();
     let Some(overlays) = super::OVERLAYS.get() else {
         return;
     };
-    overlays.picker.open_session_with(id, move || {
-        let mut state = super::front();
-        let is_unified = crate::labs::unified_capture();
-        let annotate = can_capture();
-        let PermissionOutcome::Allowed(intent) =
-            state.picker_permission(id, true, is_unified, annotate)
-        else {
-            return None;
-        };
-        super::shift::set_dragging(false);
-        let (bar, screen_label) = if is_unified {
-            let settings = crate::app_settings::screenshot_settings();
-            super::shift::arm(super::normalized_flags());
-            (
-                Some(Bar {
-                    purpose: if annotate {
-                        intent.purpose
-                    } else {
-                        Purpose::Shot
+    overlays
+        .picker
+        .open_session_with(id, opened, fast_path, frames, move || {
+            let mut state = super::front();
+            let annotate = can_capture();
+            let intent = match state.stage_picker(
+                id,
+                crate::labs::unified_capture(),
+                annotate,
+                delay,
+                opening,
+            ) {
+                PermissionOutcome::Allowed(intent) => intent,
+                PermissionOutcome::Stale => return None,
+                PermissionOutcome::Denied => {
+                    drop(state);
+                    tracing::warn!("could not freeze the screenshot picker displays");
+                    crate::feedback::play(crate::feedback::Tone::Error);
+                    return None;
+                }
+            };
+            let is_unified = state.is_unified();
+            super::shift::set_dragging(false);
+            OPTIONS_OPEN.store(false, Ordering::Release);
+            let (bar, screen_label) = if is_unified {
+                let settings = crate::app_settings::screenshot_settings();
+                super::shift::arm(super::normalized_flags());
+                (
+                    Some(Bar {
+                        purpose: if annotate || intent.purpose == Purpose::Text {
+                            intent.purpose
+                        } else {
+                            Purpose::Shot
+                        },
+                        annotate,
+                        options: RecordOptions::of(&settings),
+                        options_open: false,
+                        microphone: settings.record_microphone,
+                        microphones: None,
+                        load_microphones: super::toolbar::microphones,
+                        system_audio: settings.record_system_audio,
+                        over: false,
+                        act,
+                        timer_seconds: delay,
+                        timer_armed: false,
+                    }),
+                    crate::desktop::i18n::tr("Full screen"),
+                )
+            } else {
+                (
+                    None,
+                    match intent.purpose {
+                        Purpose::Record => {
+                            crate::desktop::i18n::tr("Full screen · Click to record")
+                        }
+                        Purpose::Shot | Purpose::Text => {
+                            crate::desktop::i18n::tr("Full screen · Click to capture")
+                        }
                     },
-                    annotate,
-                    microphone: settings.record_microphone,
-                    microphones: None,
-                    load_microphones: super::toolbar::microphones,
-                    system_audio: settings.record_system_audio,
-                    over: false,
-                    act,
-                }),
-                crate::desktop::i18n::tr("Full screen"),
-            )
-        } else {
-            (
-                None,
-                match intent.purpose {
-                    Purpose::Record => crate::desktop::i18n::tr("Full screen · Click to record"),
-                    Purpose::Shot => crate::desktop::i18n::tr("Full screen · Click to capture"),
-                },
-            )
-        };
-        drop(state);
-        if is_unified && annotate {
-            spawn_microphone_load(id);
-        }
-        Some((intent.mode.into_mode(), screen_label, bar))
-    });
+                )
+            };
+            drop(state);
+            if is_unified && annotate {
+                spawn_microphone_load(id);
+            }
+            Some((intent.mode.into_mode(), screen_label, bar))
+        });
 }
 
 pub(super) fn spawn_microphone_load(id: u64) {
@@ -111,7 +145,7 @@ pub(super) fn set_annotate_available(id: u64, available: bool) {
             move || super::front().picker_current(id),
             move |bar| {
                 bar.annotate = available;
-                if !available {
+                if !available && bar.purpose == Purpose::Record {
                     bar.purpose = Purpose::Shot;
                 }
             },
@@ -148,6 +182,7 @@ fn show_scope(id: u64, pick: RecordKind) {
 /// the unified capture bar.
 pub(crate) fn act(action: BarAction) {
     match action {
+        BarAction::Timer(armed) => super::front().arm_timer(armed),
         BarAction::Purpose(purpose) => {
             if purpose == Purpose::Record && !can_capture() {
                 return;
@@ -179,6 +214,12 @@ pub(crate) fn act(action: BarAction) {
                 settings.record_system_audio = on;
             });
         }
+        BarAction::Option(option) => {
+            toolbar::remember("recording option", move |settings| {
+                option.remember(settings);
+            });
+        }
+        BarAction::OptionsOpen(open) => OPTIONS_OPEN.store(open, Ordering::Release),
         BarAction::Dragging(dragging) => {
             super::shift::set_dragging(dragging);
         }
@@ -193,6 +234,24 @@ pub(crate) fn act(action: BarAction) {
         BarAction::Close => super::cancel(),
         BarAction::Annotate => annotate(false),
     }
+}
+
+/// Escape with the picker open: closes the bar's Options while they're open,
+/// and the picker otherwise, so one press never does both.
+pub(super) fn escape() {
+    if take_options_open() {
+        if let Some(overlays) = super::OVERLAYS.get() {
+            overlays.picker.close_options();
+        }
+    } else {
+        super::cancel();
+    }
+}
+
+/// Whether the Options were open, which they no longer are: a second Escape
+/// before the bar has redrawn closes the picker.
+fn take_options_open() -> bool {
+    OPTIONS_OPEN.swap(false, Ordering::AcqRel)
 }
 
 /// What ⌘⇧4, ⌘⇧5, or ⌘⇧6 does while the unified picker is open or opening.
@@ -247,23 +306,27 @@ pub(super) fn capture_full_screen() {
     if super::shift::is_dragging() {
         return;
     }
-    let (purpose, target) = {
+    let (purpose, target, timing, frozen) = {
         let mut state = super::front();
+        let timing = state.timing();
+        let display = super::OVERLAYS
+            .get()
+            .and_then(|o| o.picker.display_target());
+        let target = display
+            .map(|d| d.target)
+            .unwrap_or_else(|| CaptureTarget::Display {
+                at: scrawl_capture::screens::pointer().unwrap_or_default(),
+            });
+        let frozen = state.frozen_pick(target, display);
         let Some((id, purpose)) = state.picker_take_unified() else {
             return;
         };
         super::shift::set_dragging(false);
         dock(None);
-        let target = super::OVERLAYS
-            .get()
-            .and_then(|o| o.picker.display_target());
         super::close_session(id);
-        (purpose, target)
+        (purpose, target, timing, frozen)
     };
-    let target = target.unwrap_or_else(|| CaptureTarget::Display {
-        at: scrawl_capture::screens::pointer().unwrap_or_default(),
-    });
-    super::finish_pick(purpose, target);
+    super::finish_pick(purpose, target, timing, frozen);
 }
 
 /// ⌘⇧6: Annotate. With the unified picker open it hands off on what the picker
@@ -315,7 +378,7 @@ pub(super) fn annotate(from_shift: bool) {
         super::shift::set_dragging(false);
         dock(None);
         let aim = overlays.picker.annotate_aim();
-        overlays.picker.close_session(id);
+        super::close_session(id);
         aim
     };
     match aim {
@@ -347,6 +410,16 @@ pub(super) fn annotate(from_shift: bool) {
 mod tests {
     use super::super::picker::Front;
     use super::*;
+
+    #[test]
+    fn escape_closes_open_options_once_and_the_picker_after() {
+        act(BarAction::OptionsOpen(true));
+        assert!(take_options_open(), "the first Escape closes the Options");
+        assert!(!take_options_open(), "the next one is the picker's");
+        act(BarAction::OptionsOpen(true));
+        act(BarAction::OptionsOpen(false));
+        assert!(!take_options_open(), "closed from the bar");
+    }
 
     #[test]
     fn repeated_record_chord_persists_record_kind_while_shot_and_purpose_switches_do_not() {

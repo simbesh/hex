@@ -125,7 +125,7 @@ class SpeechRequestActivity : Activity(), OfflineScreen {
             granted -> {
                 if (setupPrefs.getBoolean("asked", false)) setupPrefs.edit().remove("asked").apply()
                 micNeedsSettings = false
-                capture.start(speech.options(null))
+                capture.start(speech.options(null).copy(remote = null))
             }
             micNeedsSettings -> {
                 openingSettings = true

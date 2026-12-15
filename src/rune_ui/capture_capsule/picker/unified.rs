@@ -9,6 +9,8 @@ use rune::{El, Spring, TextStyle, el};
 use super::super::{flow::Mode, surface};
 use super::unified_bar::bar;
 use super::{BADGE_H, BADGE_PX, DimStyle, FADE, Kind, POINTER_GAP, PickerState, WINDOW_RADIUS};
+use crate::app_settings::{MaxResolution, RecordingCodec, RecordingQuality, ScreenshotSettings};
+use crate::desktop::i18n::tr;
 use crate::desktop::overlay_dock::Claim;
 use crate::rune_ui::controls::Paint;
 
@@ -33,12 +35,23 @@ pub(crate) enum AnnotateAim {
     Window(u32),
 }
 
-/// Whether the picker / unified bar is aiming a screenshot or a recording.
+/// Whether the picker / unified bar is aiming a screenshot, a recording, or
+/// (developer builds) a read of its text.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Purpose {
     Shot,
     Record,
+    /// Read the text in a still area or the whole screen instead of saving the
+    /// picture: macOS developer builds only, offered between Record and Annotate.
+    Text,
+}
+
+/// Whether the bar offers [`Purpose::Text`]: developer builds only, as the
+/// Text shortcut is. The bar is macOS's, so a stable build keeps its Screenshot
+/// and Record bar exactly as it was.
+pub(crate) fn text_enabled() -> bool {
+    crate::dev_build::is_dev_build()
 }
 
 /// A choice or lifecycle signal emitted by the unified capture bar.
@@ -51,10 +64,92 @@ pub(crate) enum BarAction {
     Close,
     Microphone(String),
     SystemAudio(bool),
+    /// The bar's timer toggle changed; `true` when armed for this session.
+    Timer(bool),
+    /// One of the bar's Options, chosen.
+    Option(RecordOption),
+    /// The bar's Options opened or closed, so Escape closes them before the picker.
+    OptionsOpen(bool),
     Dragging(bool),
     MenuOpen(bool),
     /// The bar's claim in the overlay dock; `None` once the picker closes.
     Dock(Option<Claim>),
+}
+
+/// How a recording is made, as the bar's Options show it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RecordOptions {
+    /// One pixel a point rather than a Retina display's two.
+    pub one_x: bool,
+    pub max_resolution: MaxResolution,
+    pub fps: u32,
+    pub codec: RecordingCodec,
+    pub quality: RecordingQuality,
+}
+
+/// One of [`RecordOptions`], chosen on the bar.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RecordOption {
+    OneX(bool),
+    MaxResolution(MaxResolution),
+    Fps(u32),
+    Codec(RecordingCodec),
+    Quality(RecordingQuality),
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+impl RecordOptions {
+    pub(crate) fn of(settings: &ScreenshotSettings) -> Self {
+        Self {
+            one_x: settings.scale_to_1x,
+            max_resolution: settings.max_resolution,
+            fps: settings.fps(),
+            codec: settings.record_codec,
+            quality: settings.quality,
+        }
+    }
+
+    pub(crate) fn set(&mut self, option: RecordOption) {
+        match option {
+            RecordOption::OneX(on) => self.one_x = on,
+            RecordOption::MaxResolution(size) => self.max_resolution = size,
+            RecordOption::Fps(fps) => self.fps = fps,
+            RecordOption::Codec(codec) => self.codec = codec,
+            RecordOption::Quality(quality) => self.quality = quality,
+        }
+    }
+
+    /// What the recording gives up against every Retina pixel at 60 fps and High, in the
+    /// order the Options list them ("1× · 1080p · 30 fps · Medium"); `None` when nothing.
+    /// The bar shows it, so a smaller or choppier recording is never a surprise. Either
+    /// codec keeps the whole picture, so it isn't one of them.
+    pub(crate) fn reduced(self) -> Option<String> {
+        let parts = [
+            self.one_x.then_some("1×"),
+            (self.max_resolution != MaxResolution::Original)
+                .then(|| tr(self.max_resolution.name())),
+            (self.fps < 60).then(|| tr("30 fps")),
+            (self.quality != RecordingQuality::High).then(|| tr(self.quality.name())),
+        ];
+        let parts: Vec<&str> = parts.into_iter().flatten().collect();
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+impl RecordOption {
+    /// Makes the choice in `settings`.
+    pub(crate) fn remember(self, settings: &mut ScreenshotSettings) {
+        match self {
+            Self::OneX(on) => settings.scale_to_1x = on,
+            Self::MaxResolution(size) => settings.max_resolution = size,
+            Self::Fps(fps) => settings.frame_rate = fps,
+            Self::Codec(codec) => settings.record_codec = codec,
+            Self::Quality(quality) => settings.quality = quality,
+        }
+    }
 }
 
 /// The unified capture bar's state inside [`PickerState`].
@@ -67,8 +162,32 @@ pub(crate) struct Bar {
     pub microphones: Option<Vec<String>>,
     pub load_microphones: fn() -> Vec<String>,
     pub system_audio: bool,
+    pub options: RecordOptions,
+    /// Whether the Options are open under the bar. They show only while it records
+    /// ([`PickerState::options_open`]).
+    pub options_open: bool,
     pub over: bool,
     pub act: fn(BarAction),
+    /// The configured delay in seconds for the bar's opt-in timer. Zero hides
+    /// the timer control; presets are 2, 3, 5, or 10.
+    pub timer_seconds: u32,
+    /// Whether this session's timer is armed. Session-local, starts false, and
+    /// stays as set while the bar switches purpose.
+    pub timer_armed: bool,
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+impl Bar {
+    /// The purpose the bar shows, its pointer draws, and its Options respect:
+    /// Record only while Annotate is available (a recording needs its controls),
+    /// and Text only in developer builds.
+    pub(super) fn shown_purpose(&self) -> Purpose {
+        match self.purpose {
+            Purpose::Record if !self.annotate => Purpose::Shot,
+            Purpose::Text if !text_enabled() => Purpose::Shot,
+            purpose => purpose,
+        }
+    }
 }
 
 pub(super) const MOVE: Spring = Spring::new(0.065, 0.0);
@@ -89,6 +208,43 @@ pub(super) const READOUT_PX: f32 = 6.0;
 pub(super) const READOUT_GAP: f32 = 12.0;
 
 impl PickerState {
+    /// Configure and place unified capture in the same update, without an
+    /// aim-less staging frame. Classic keeps its hidden-pose/fade sequence.
+    pub(super) fn open_session(
+        &mut self,
+        id: u64,
+        mode: Mode,
+        screen_label: &'static str,
+        bar: Option<Bar>,
+        frozen: Vec<super::FrozenDisplay>,
+        tx: &mut rune::Tx,
+    ) {
+        self.session_id = id;
+        self.menu_open = false;
+        self.frozen = frozen;
+        self.shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .annotate = AnnotateAim::Unresolved;
+        self.screen_label = screen_label;
+        let mut bar = bar;
+        if let Some(bar) = &mut bar {
+            bar.timer_armed = false;
+        }
+        self.unified = bar;
+        self.want = Some(mode);
+        // Poll includes placement AND the overlay's show transition. Calling
+        // follow alone would lose that transition on the next poll. Only
+        // unified opens opaque: keep classic's existing hidden-pose poll so
+        // the host's poll cannot advance its fade in this same update/frame.
+        if self.unified.is_some() {
+            super::poll(self, self.now, tx);
+        } else {
+            self.restage();
+        }
+        tx.wake_after(Duration::ZERO);
+    }
+
     pub(super) fn look(&self) -> Look {
         if self.unified.is_some() {
             Look::Unified
@@ -138,6 +294,37 @@ impl PickerState {
             bar.over = false;
         }
         self.set_unified_menu(false);
+        self.set_options_open(false);
+    }
+
+    /// Whether the bar's Options show: opened, on a bar that's up and aiming a recording.
+    pub(super) fn options_open(&self) -> bool {
+        self.bar_visible()
+            && self
+                .unified
+                .as_ref()
+                .is_some_and(|bar| bar.options_open && bar.shown_purpose() == Purpose::Record)
+    }
+
+    /// Opens or closes the bar's Options, and tells the controller.
+    pub(super) fn set_options_open(&mut self, open: bool) {
+        if let Some(bar) = &mut self.unified
+            && bar.options_open != open
+        {
+            bar.options_open = open;
+            (bar.act)(BarAction::OptionsOpen(open));
+        }
+    }
+
+    /// Closes Options a bar no longer aiming a recording can't show.
+    pub(super) fn close_options_off_record(&mut self) {
+        if self
+            .unified
+            .as_ref()
+            .is_some_and(|bar| bar.shown_purpose() != Purpose::Record)
+        {
+            self.set_options_open(false);
+        }
     }
 
     pub(super) fn unified_menu_open(&self) -> bool {
@@ -152,23 +339,19 @@ impl super::PickerOverlay {
     pub(crate) fn open_session_with(
         &self,
         id: u64,
+        opened: std::time::Instant,
+        fast_path: bool,
+        frozen: Vec<super::FrozenDisplay>,
         prepare: impl FnOnce() -> Option<(Mode, &'static str, Option<Bar>)> + Send + 'static,
     ) {
         self.overlay.update(move |s, tx| {
             let Some((mode, screen_label, bar)) = prepare() else {
                 return;
             };
-            s.session_id = id;
-            s.menu_open = false;
-            {
-                let mut shared = s.shared.lock().unwrap_or_else(|e| e.into_inner());
-                shared.annotate = AnnotateAim::Unresolved;
-            }
-            s.screen_label = screen_label;
-            s.unified = bar;
-            s.want = Some(mode);
-            s.restage();
-            tx.wake_after(Duration::ZERO);
+            s.open_session(id, mode, screen_label, bar, frozen, tx);
+            tracing::info!(target: "hex::screenshots",
+                open_ms = opened.elapsed().as_secs_f64() * 1000.0,
+                fast_path, placed = s.aim.is_some(), "screenshot picker staged");
         });
     }
 
@@ -181,6 +364,9 @@ impl super::PickerOverlay {
                 return;
             }
             s.want = None;
+            // Commit the close even if another open is queued in this poll.
+            // Otherwise the next session can inherit the old aim and drag.
+            s.follow(tx);
             tx.wake_after(Duration::ZERO);
         });
     }
@@ -216,9 +402,19 @@ impl super::PickerOverlay {
             }
             if let Some(bar) = &mut s.unified {
                 f(bar);
+                s.close_options_off_record();
                 s.dock_bar();
                 tx.instant();
             }
+        });
+    }
+
+    /// Closes the bar's Options, as Escape does while they're open.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn close_options(&self) {
+        self.overlay.update(|s, tx| {
+            s.set_options_open(false);
+            tx.animated();
         });
     }
 
@@ -239,6 +435,7 @@ impl super::PickerOverlay {
                 && bar.purpose != purpose
             {
                 bar.purpose = purpose;
+                s.close_options_off_record();
                 if let Some(pointer) = s.aim.as_ref().and_then(|a| a.pointer) {
                     s.camera.set(s.pointer_offset(pointer));
                 }
@@ -261,7 +458,7 @@ impl super::PickerOverlay {
     /// The active picker display's target (`CaptureTarget::Display { at }`),
     /// if a display is staged.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(crate) fn display_target(&self) -> Option<crate::capture_host::CaptureTarget> {
+    pub(crate) fn display_target(&self) -> Option<super::PickerDisplay> {
         self.shared
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -496,6 +693,20 @@ fn window_pointer(p: Paint, purpose: Purpose) -> El {
                 .radius(3.5)
                 .fill(p.danger()),
         ),
+        Purpose::Text => {
+            // Three ruled lines, the shortest last, as text reads in a list.
+            let ink = p.text();
+            let mut lines = disc;
+            for (i, w) in [8.0f32, 10.0, 6.0].into_iter().enumerate() {
+                lines = lines.child(
+                    el().absolute(9.0 - w * 0.5, 5.5 + i as f32 * 2.75)
+                        .size(w, 1.5)
+                        .radius(0.75)
+                        .fill(ink),
+                );
+            }
+            lines
+        }
     }
 }
 
@@ -511,7 +722,8 @@ pub(super) fn finish_view(
 ) -> El {
     let mode = s.aim.as_ref().map(|aim| aim.mode);
     let dragging = s.aim.as_ref().is_some_and(|aim| aim.drag.is_some());
-    let over_bar = s.bar_visible() && (bar_state.over || s.unified_menu_open());
+    let options = s.options_open();
+    let over_bar = s.bar_visible() && (bar_state.over || s.unified_menu_open() || options);
     let pointer = if mode == Some(Mode::Area) {
         reticle(p)
             .live_offset(&s.camera)
@@ -522,13 +734,20 @@ pub(super) fn finish_view(
             })
             .opacity_motion(FADE)
     } else {
-        window_pointer(p, bar_state.purpose)
+        window_pointer(p, bar_state.shown_purpose())
             .live_offset(&s.camera)
             .opacity(if s.scene.on && !over_bar { 1.0 } else { 0.0 })
             .opacity_motion(FADE)
     };
     let badge = super::badge_pill(gp, &s.badge, &s.badge_alpha, reduced, Look::Unified);
-    root.child(layer.child(badge))
-        .child(pointer)
-        .child(bar(gp, s, bar_state))
+    let root = root.child(layer.child(badge)).child(pointer);
+    #[cfg(target_os = "macos")]
+    if options {
+        // The scrim under the bar, so the bar's own controls still work; the Options above.
+        return root
+            .child(super::unified_options::scrim(s))
+            .child(bar(gp, s, bar_state))
+            .child(super::unified_options::popover(gp, s, bar_state));
+    }
+    root.child(bar(gp, s, bar_state))
 }

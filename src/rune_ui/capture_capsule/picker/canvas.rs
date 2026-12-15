@@ -18,7 +18,7 @@ pub(crate) fn view(s: &PickerState, cx: &mut Cx<PickerState>) -> El {
     let mode = s.aim.as_ref().map(|aim| aim.mode);
     let cursor = match &s.unified {
         Some(bar) => {
-            if s.bar_visible() && (bar.over || s.unified_menu_open()) {
+            if s.bar_visible() && (bar.over || s.unified_menu_open() || s.options_open()) {
                 Cursor::Default
             } else {
                 Cursor::Hidden
@@ -39,7 +39,9 @@ pub(crate) fn view(s: &PickerState, cx: &mut Cx<PickerState>) -> El {
         .on_drag(|s: &mut PickerState, d, tx| {
             s.dragged(d.phase, [d.x, d.y], d.cancelled(), tx);
         });
-    if s.backdrop {
+    if let Some(frozen) = s.frozen_display() {
+        root = root.child(frozen.el([w, h]));
+    } else if s.backdrop {
         root = root.child(desktop(p, s));
     }
     let reduced = cx.is_reduced_motion();

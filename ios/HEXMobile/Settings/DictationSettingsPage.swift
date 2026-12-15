@@ -87,6 +87,11 @@ struct DictationSettingsPage: View {
         return CustomVocabularySettings().isEnabled
     }
 
+    private var cleanupOn: Bool {
+        _ = revision
+        return CleanupTaggerSettings().isEnabled
+    }
+
     var body: some View {
         SettingsPageScaffold(title: "Dictation", startsAt: opensAtSpeechModel ? Self.speechModelRow : nil) {
             SettingsCard {
@@ -229,6 +234,20 @@ struct DictationSettingsPage: View {
                     )
                 )
 
+                if cleanupOn {
+                    // The model is 30 MB, so it says where its download stands and lets a
+                    // cellular-only iPhone get it; English cleanup itself runs in the app.
+                    CleanupV3ModelStatus(download: CleanupV3Download.shared)
+
+                    Text("English cleanup runs in the Hex app; in the keyboard, the smaller rules run.")
+                        .font(.footnote)
+                        .foregroundStyle(HexTheme.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 12)
+                        .accessibilityIdentifier("cleanup-tagger-detail")
+                }
+
                 SettingsDivider()
 
                 SettingsToggleRow(
@@ -299,7 +318,7 @@ struct DictationSettingsPage: View {
             SettingsSectionHeader(title: "Microphone")
 
             SettingsCard {
-                // Hidden where the keyboard dictates by itself and it would say Off.
+                // Available on every iOS version; Off remains the iOS 26+ default.
                 if keepsWarmRow || dictation.showsKeepMicWarm {
                     VStack(alignment: .leading, spacing: 4) {
                         SettingsAdaptiveRow(title: String(localized: "Keep mic warm")) {
@@ -318,7 +337,7 @@ struct DictationSettingsPage: View {
                         // A privacy point too: the microphone stays open for the time picked.
                         // Under the row, full width: beside the four segments it wrapped to three
                         // lines.
-                        Text("Keeps the mic open after a dictation so the next starts at once")
+                        Text("A duration warms the mic when you open Hex, so keyboard dictation starts at once and your music keeps playing. Shows iOS’s orange mic indicator while active.")
                             .font(.footnote)
                             .foregroundStyle(HexTheme.textMuted)
                             .fixedSize(horizontal: false, vertical: true)

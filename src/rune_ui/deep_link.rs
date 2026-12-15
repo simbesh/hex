@@ -1,7 +1,7 @@
 //! Links that open the window on a page: `hex://labs`,
 //! `hex://labs/<feature>` (`hex labs link <feature>` prints it), and
 //! `hex://settings/<pane>` (`hex-test://` in a test build). A Labs link
-//! opens the store, on Turned on with `?tab=on`, on a chip with
+//! opens the store, on Enabled with `?tab=on`, on a chip with
 //! `?category=<id>`, searching with `?search=<words>`, and on a lab's group
 //! chip when it names one; it never turns a lab on.
 
@@ -73,7 +73,7 @@ impl LabsLink {
 }
 
 /// The main panes a `hex://settings/<pane>` link names.
-const PANES: [(&str, Pane); 6] = [
+const PANES: &[(&str, Pane)] = &[
     ("general", Pane::General),
     ("output", Pane::Output),
     // Only while Labs › Modes editor shows it; otherwise `open` logs and
@@ -81,6 +81,8 @@ const PANES: [(&str, Pane); 6] = [
     ("modes", Pane::Modes),
     ("history", Pane::History),
     ("meetings", Pane::Meetings),
+    #[cfg(all(target_os = "macos", hex_capture))]
+    ("screenshots", Pane::Screenshots),
     ("voice-filter", Pane::VoiceFilter),
 ];
 

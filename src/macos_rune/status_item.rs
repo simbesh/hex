@@ -1,4 +1,5 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use color_eyre::eyre::{Result, eyre};
@@ -14,13 +15,14 @@ use objc2_foundation::{MainThreadMarker, NSData, NSObject, NSSize, NSString};
 use crate::app_settings::{AppSettings, HotkeyBinding};
 use crate::calendar::CalendarMeeting;
 use crate::desktop::i18n::{menu_label as label, tr, tr_fill};
-use crate::desktop::tray_menu::ModelMenuEntry;
-use crate::transcription::models::{MODELS, TranscriptionModelId};
-use crate::transcription::preparation::PreparationStatus;
+use crate::transcription::models::TranscriptionModelId;
 
 mod dictate;
+mod model_menu;
 mod vocabulary_menu;
 
+use model_menu::model_from_tag;
+pub use model_menu::update_transcription;
 use vocabulary_menu::refresh_vocabulary;
 
 const IDLE_ICON_PNG: &[u8] = include_bytes!("../../assets/icons/menubar-idle@2x.png");
@@ -163,8 +165,21 @@ objc2::define_class!(
             refresh_restore_capture();
             refresh_upcoming();
             update_pause();
+            update_software(&crate::macos_rune::update_status());
             refresh_annotate();
             dictate::refresh();
+        }
+
+        #[unsafe(method(menuWillOpen:))]
+        fn menu_will_open(&self, _menu: &NSMenu) {
+            MENU_OPEN.store(true, Ordering::Release);
+            crate::macos_rune::wake_pump();
+        }
+
+        #[unsafe(method(menuDidClose:))]
+        fn menu_did_close(&self, _menu: &NSMenu) {
+            MENU_OPEN.store(false, Ordering::Release);
+            crate::macos_rune::wake_pump();
         }
 
         /// Restore Last Capture is dimmed while no closed card can come
@@ -407,9 +422,8 @@ impl Row {
             Row::PauseHex => pause_title(false),
             Row::Annotate => annotate_title(false),
             #[cfg(hex_capture)]
-            Row::PasteLast if crate::paste::recent::enabled() => {
-                label("Paste Last", tr("Paste last"))
-            }
+            Row::PasteLast => label("Paste Last", tr("Paste last")),
+            #[cfg(not(hex_capture))]
             Row::PasteLast => label("Paste Last Dictation", tr("Paste last dictation")),
             Row::CopyLastDictationAudio => {
                 label("Copy Last Dictation Audio", tr("Copy last dictation audio"))
@@ -528,7 +542,6 @@ fn paste_last_key(binding: Option<&HotkeyBinding>) -> Option<KeyEquivalent> {
         (shortcut.option.is_some(), NSEventModifierFlags::Option),
         (shortcut.shift.is_some(), NSEventModifierFlags::Shift),
         (shortcut.command.is_some(), NSEventModifierFlags::Command),
-        (shortcut.function, NSEventModifierFlags::Function),
     ] {
         if held {
             modifiers |= flag;
@@ -594,22 +607,24 @@ struct StatusItemController {
     meeting_section_labels: RefCell<Vec<String>>,
     meeting_separator: Retained<NSMenuItem>,
     meeting_button: RefCell<(String, bool)>,
+    last_meeting_menu: RefCell<Option<(bool, MeetingMenu)>>,
     /// Labs › Dictate from menu bar's row and the title on it now.
     dictate: Retained<NSMenuItem>,
     dictate_title: RefCell<String>,
     annotate: Retained<NSMenuItem>,
-    annotate_state: RefCell<(String, Option<KeyEquivalent>)>,
+    annotate_state: RefCell<(Option<bool>, String, Option<KeyEquivalent>)>,
     paste_last: Retained<NSMenuItem>,
     paste_last_key: RefCell<Option<KeyEquivalent>>,
     copy_last_dictation_audio: Retained<NSMenuItem>,
     pause: Retained<NSMenuItem>,
-    pause_title: RefCell<String>,
+    pause_state: RefCell<(Option<bool>, String)>,
     recent: Retained<NSMenuItem>,
     recent_menu: Retained<NSMenu>,
     upcoming_header: Retained<NSMenuItem>,
     upcoming_slots: Vec<Retained<NSMenuItem>>,
     upcoming_empty: Retained<NSMenuItem>,
     upcoming_separator: Retained<NSMenuItem>,
+    upcoming_hidden: Cell<bool>,
     /// The labels on the slots now, so a refresh writes only changes.
     upcoming_labels: RefCell<Vec<String>>,
     /// The call links behind the slots now, by slot; `None` is informational.
@@ -623,7 +638,10 @@ struct StatusItemController {
     update_title: RefCell<String>,
     _menu: Retained<NSMenu>,
     target: Retained<StatusItemTarget>,
-    model_items: Vec<(TranscriptionModelId, Retained<NSMenuItem>)>,
+    /// The Speech Model submenu and its model items, by tag
+    /// (`model_menu::update_transcription` rebuilds them).
+    models_menu: Retained<NSMenu>,
+    model_items: RefCell<Vec<(TranscriptionModelId, Retained<NSMenuItem>)>>,
     model_empty: Retained<NSMenuItem>,
     model_preparing: Retained<NSMenuItem>,
     model_cancel: Retained<NSMenuItem>,
@@ -635,6 +653,12 @@ struct StatusItemController {
 
 /// A menu item and how to title it in the current interface language.
 type FixedTitle = (Retained<NSMenuItem>, Box<dyn Fn() -> String>);
+
+static MENU_OPEN: AtomicBool = AtomicBool::new(false);
+
+pub fn is_menu_open() -> bool {
+    MENU_OPEN.load(Ordering::Acquire)
+}
 
 thread_local! {
     static STATUS_ITEM: RefCell<Option<StatusItemController>> = const { RefCell::new(None) };
@@ -656,23 +680,6 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
     models.setAutoenablesItems(false);
     let vocabulary = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Vocabulary"));
     vocabulary.setAutoenablesItems(false);
-    let model_items = MODELS
-        .iter()
-        .enumerate()
-        .filter(|(_, model)| model.available())
-        .map(|(index, model)| {
-            let item = add_item(
-                &models,
-                &target,
-                model.name.as_ref(),
-                sel!(selectModel:),
-                mtm,
-            );
-            item.setTag(index as isize);
-            item.setHidden(true);
-            (model.id, item)
-        })
-        .collect();
     let model_empty = add_item(&models, &target, &no_models(), sel!(openModels:), mtm);
     model_empty.setEnabled(false);
     models.addItem(&NSMenuItem::separatorItem(mtm));
@@ -784,21 +791,23 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             meeting_section_labels: RefCell::new(Vec::new()),
             meeting_separator: row(Row::MeetingSeparator),
             meeting_button: RefCell::new((String::new(), false)),
+            last_meeting_menu: RefCell::new(None),
             dictate: row(Row::Dictate),
             dictate_title: RefCell::new(dictate::title(false)),
             annotate: row(Row::Annotate),
-            annotate_state: RefCell::new((annotate_title(false), None)),
+            annotate_state: RefCell::new((None, annotate_title(false), None)),
             paste_last: row(Row::PasteLast),
             paste_last_key: RefCell::new(None),
             copy_last_dictation_audio: row(Row::CopyLastDictationAudio),
             pause: row(Row::PauseHex),
-            pause_title: RefCell::new(pause_title(false)),
+            pause_state: RefCell::new((None, pause_title(false))),
             recent: row(Row::CopyRecentDictation),
             recent_menu,
             upcoming_header: row(Row::UpcomingHeader),
             upcoming_slots,
             upcoming_empty: row(Row::UpcomingEmpty),
             upcoming_separator: row(Row::UpcomingSeparator),
+            upcoming_hidden: Cell::new(false),
             upcoming_labels: RefCell::new(Vec::new()),
             upcoming_meetings: RefCell::new(Vec::new()),
             restore_capture: row(Row::RestoreCapture),
@@ -808,7 +817,8 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             update_title: RefCell::new(Row::Update.title().unwrap_or_default()),
             _menu: menu,
             target,
-            model_items,
+            models_menu: models,
+            model_items: RefCell::new(Vec::new()),
             model_empty,
             model_preparing,
             model_cancel,
@@ -870,45 +880,8 @@ fn add_item(
     item
 }
 
-fn model_from_tag(tag: isize) -> Option<TranscriptionModelId> {
-    MODELS
-        .get(usize::try_from(tag).ok()?)
-        .filter(|model| model.available())
-        .map(|model| model.id)
-}
-
 pub fn installed() -> bool {
     STATUS_ITEM.with(|controller| controller.borrow().is_some())
-}
-
-pub fn update_transcription(entries: &[ModelMenuEntry], status: &PreparationStatus) {
-    STATUS_ITEM.with(|controller| {
-        let controller = controller.borrow();
-        let Some(controller) = controller.as_ref() else {
-            return;
-        };
-        for (model, item) in &controller.model_items {
-            let entry = entries.iter().find(|entry| entry.model == *model);
-            item.setHidden(entry.is_none());
-            if let Some(entry) = entry {
-                item.setTitle(&NSString::from_str(&entry.title));
-                item.setState(if entry.selected { 1 } else { 0 });
-                item.setEnabled(entry.enabled);
-            }
-        }
-        controller.model_empty.setHidden(!entries.is_empty());
-        controller.model_preparing.setHidden(status.model.is_none());
-        controller.model_cancel.setHidden(status.model.is_none());
-        if let Some(model) = status.model {
-            controller
-                .model_preparing
-                .setTitle(&NSString::from_str(&tr_fill(
-                    "Preparing {}…",
-                    &crate::transcription::models::definition(model).name,
-                )));
-        }
-        controller.model_error.setHidden(status.error.is_none());
-    });
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]
@@ -1212,17 +1185,18 @@ fn refresh_upcoming() {
         };
         let labels = rows.iter().map(|row| row.label.clone()).collect::<Vec<_>>();
         let meetings = rows.into_iter().map(|row| row.meeting).collect::<Vec<_>>();
-        let unchanged = {
+        let was_hidden = controller.upcoming_hidden.replace(false);
+        let unchanged = !was_hidden && {
             let current_labels = controller.upcoming_labels.borrow();
             let current_meetings = controller.upcoming_meetings.borrow();
             *current_labels == labels && *current_meetings == meetings
         };
-        controller.upcoming_header.setHidden(false);
-        controller.upcoming_separator.setHidden(false);
-        controller.upcoming_empty.setHidden(!labels.is_empty());
         if unchanged {
             return;
         }
+        controller.upcoming_header.setHidden(false);
+        controller.upcoming_separator.setHidden(false);
+        controller.upcoming_empty.setHidden(!labels.is_empty());
         for (index, item) in controller.upcoming_slots.iter().enumerate() {
             item.setHidden(index >= labels.len());
             if let Some(label) = labels.get(index) {
@@ -1239,6 +1213,9 @@ fn refresh_upcoming() {
 /// Hides the section and forgets what it showed, so showing it again writes
 /// every row anew.
 fn hide_upcoming(controller: &StatusItemController) {
+    if controller.upcoming_hidden.replace(true) {
+        return;
+    }
     controller.upcoming_header.setHidden(true);
     controller.upcoming_empty.setHidden(true);
     controller.upcoming_separator.setHidden(true);
@@ -1255,17 +1232,23 @@ fn hide_upcoming(controller: &StatusItemController) {
 /// Resume Hex while a resume waits for a neutral keyboard too.
 pub fn update_pause() {
     let on = crate::labs::pause_menu();
-    crate::shortcut_pause::reconcile(on);
+    if !on && crate::shortcut_pause::suspended() {
+        crate::shortcut_pause::reconcile(false);
+    }
     let title = pause_title(crate::shortcut_pause::suspended());
     STATUS_ITEM.with(|controller| {
         let controller = controller.borrow();
         let Some(controller) = controller.as_ref() else {
             return;
         };
-        controller.pause.setHidden(!on);
-        if *controller.pause_title.borrow() != title {
+        let mut state = controller.pause_state.borrow_mut();
+        if state.0 != Some(on) {
+            controller.pause.setHidden(!on);
+            state.0 = Some(on);
+        }
+        if state.1 != title {
             controller.pause.setTitle(&NSString::from_str(&title));
-            controller.pause_title.replace(title);
+            state.1 = title;
         }
     });
 }
@@ -1313,15 +1296,18 @@ pub fn update_annotate(settings: &AppSettings) {
     STATUS_ITEM.with(|c| {
         let c = c.borrow();
         let Some(c) = c.as_ref() else { return };
-        c.annotate.setHidden(!menu.shown);
         let mut state = c.annotate_state.borrow_mut();
-        if state.0 != menu.title {
-            c.annotate.setTitle(&NSString::from_str(&menu.title));
-            state.0 = menu.title;
+        if state.0 != Some(menu.shown) {
+            c.annotate.setHidden(!menu.shown);
+            state.0 = Some(menu.shown);
         }
-        if state.1 != menu.key {
+        if state.1 != menu.title {
+            c.annotate.setTitle(&NSString::from_str(&menu.title));
+            state.1 = menu.title;
+        }
+        if state.2 != menu.key {
             apply_key_equivalent(&c.annotate, menu.key.as_ref());
-            state.1 = menu.key;
+            state.2 = menu.key;
         }
     });
 }
@@ -1329,6 +1315,7 @@ pub fn update_annotate(settings: &AppSettings) {
 fn refresh_annotate() {
     if let Some(published) = crate::macos_rune::runtime().and_then(|r| r.published()) {
         update_annotate(&published.settings);
+        update_paste_last(&published.settings);
     }
 }
 
@@ -1382,6 +1369,14 @@ pub fn update_meeting(state: &crate::meeting::watcher::MeetingMenuState, enabled
         if controller.item.isVisible() != shown {
             controller.item.setVisible(shown);
         }
+        if controller
+            .last_meeting_menu
+            .borrow()
+            .as_ref()
+            .is_some_and(|(prev_enabled, prev_menu)| *prev_enabled == enabled && *prev_menu == menu)
+        {
+            return;
+        }
         let visible = enabled || menu.status.is_some();
         controller.meeting_separator.setHidden(!visible);
         controller.meeting_copy_last.setHidden(!visible);
@@ -1417,7 +1412,7 @@ pub fn update_meeting(state: &crate::meeting::watcher::MeetingMenuState, enabled
                 .setTitle(&NSString::from_str(status));
         }
         let mut button_state = controller.meeting_button.borrow_mut();
-        if (*button_state != (menu.button_title.clone(), menu.recording))
+        if (button_state.0 != menu.button_title || button_state.1 != menu.recording)
             && let Some(button) = controller.item.button(mtm)
         {
             button.setTitle(&NSString::from_str(&menu.button_title));
@@ -1427,8 +1422,11 @@ pub fn update_meeting(state: &crate::meeting::watcher::MeetingMenuState, enabled
                 &controller.idle_symbol
             };
             button.setImage(Some(symbol));
-            *button_state = (menu.button_title, menu.recording);
+            button_state.0.clone_from(&menu.button_title);
+            button_state.1 = menu.recording;
         }
+        drop(button_state);
+        *controller.last_meeting_menu.borrow_mut() = Some((enabled, menu));
     });
 }
 
@@ -1556,7 +1554,7 @@ mod tests {
                 "Start Dictation".into(),
                 "Pause Hex".into(),
                 "Annotate".into(),
-                "Paste Last Dictation".into(),
+                "Paste Last".into(),
                 "Copy Last Dictation Audio".into(),
                 "Copy Recent Dictation".into(),
                 "Copy Last Meeting Transcript".into(),
@@ -1601,6 +1599,12 @@ mod tests {
             ..HotkeyBinding::paste_last_default()
         };
         assert_eq!(paste_last_key(Some(&modifier_only)), None);
+        let mut with_fn = HotkeyBinding::paste_last_default();
+        with_fn.modifiers.function = true;
+        assert_eq!(
+            paste_last_key(Some(&with_fn)).unwrap().modifiers,
+            NSEventModifierFlags::Option | NSEventModifierFlags::Shift
+        );
         assert_eq!(menu_key("F12").as_deref(), Some("\u{F70F}"));
         assert_eq!(menu_key("Space").as_deref(), Some(" "));
         assert_eq!(menu_key(","), Some(",".into()));
@@ -1755,18 +1759,6 @@ mod tests {
         );
         assert_eq!(add_vocabulary_term(), "Add Term…");
         assert_eq!(open_vocabulary(), "Open Vocabulary…");
-    }
-
-    #[test]
-    fn menu_tags_only_resolve_available_catalog_models() {
-        assert_eq!(model_from_tag(-1), None);
-        assert_eq!(model_from_tag(MODELS.len() as isize), None);
-        for (index, model) in MODELS.iter().enumerate() {
-            assert_eq!(
-                model_from_tag(index as isize),
-                model.available().then_some(model.id)
-            );
-        }
     }
 
     #[test]
