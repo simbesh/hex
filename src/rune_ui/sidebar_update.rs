@@ -165,6 +165,7 @@ pub(super) fn notes(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> Option<El> {
             - held
             - version
             - credit
+            - cx.layout_size("fork-credit")?[1]
             - NOTES_TOP
             - FOOTER_LINE;
         if room < 0.0 {

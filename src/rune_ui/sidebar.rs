@@ -412,17 +412,7 @@ fn footer(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
     };
     let build = ui.build_preview.unwrap_or_else(build_kind);
     let status = ui.view.as_ref().map(|view| &view.update_status);
-    // A local host advertises these states only when its fork updater is
-    // installed. Other source builds retain their non-interactive badge.
-    let local_updates = matches!(build, BuildKind::Local { .. })
-        && matches!(
-            status,
-            Some(
-                DesktopUpdateStatus::Current
-                    | DesktopUpdateStatus::Checking
-                    | DesktopUpdateStatus::Failed
-            )
-        );
+    let local_updates = fork_footer::updates_enabled(build, status);
     // The refresh button stands in for "Check for updates" while nothing
     // else is happening; a check already running can't be asked for again.
     let check = match status.filter(|_| !local_updates) {
@@ -433,14 +423,9 @@ fn footer(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
         _ => None,
     };
     let status = match status {
-        Some(DesktopUpdateStatus::Current) if local_updates && !ui.update_asked => {
-            Some(line("update-status", tr("Check for updates"), p.faint()))
+        Some(DesktopUpdateStatus::Current) if local_updates => {
+            Some(fork_footer::update_status(p, ui.update_asked))
         }
-        Some(DesktopUpdateStatus::Current) if local_updates => Some(line(
-            "update-status",
-            tr("Update check started"),
-            c.text_muted,
-        )),
         None
         | Some(
             DesktopUpdateStatus::Unavailable
@@ -492,34 +477,8 @@ fn footer(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
     let version = match build {
         BuildKind::Local { version, commit } => {
             let words = tr_fill("{} · Local build", &version_badge(version));
-            let detail = if local_updates {
-                tr("Check for updates")
-            } else {
-                tr("Local build · updates off")
-            };
-            let version = line("version", &words, c.text_muted)
-                .role("group")
-                .label(words)
-                .help(detail)
-                .help_above();
-            let version = if local_updates {
-                version
-                    .role("button")
-                    .label(tr("Check for updates"))
-                    .focusable(true)
-                    .focus_ring(2.0, -2.0, c.border_focus)
-                    .hover(c.hover)
-                    .press(c.pressed)
-                    .on_press(|ui: &mut Ui| {
-                        ui.update_asked = true;
-                        if let Some(view) = &mut ui.view {
-                            view.update_status = DesktopUpdateStatus::Checking;
-                        }
-                        ui.send(Request::Desktop(DesktopAction::CheckForUpdates));
-                    })
-            } else {
-                version
-            };
+            let version = line("version", &words, c.text_muted);
+            let version = fork_footer::local_version(p, version, words, local_updates);
             match commit {
                 Some(sha) => version.help_row(sha),
                 None => version,
