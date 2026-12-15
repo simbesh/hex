@@ -3,10 +3,11 @@ use super::*;
 
 pub(super) fn credit(p: Paint) -> El {
     let line = |key: &str, words: &str| {
-        sidebar_update::styled_line(p, key, words, p.k.ty.small, p.faint())
+        sidebar_update::styled_line(p, key, words, p.k.ty.small, p.faint()).px(0.0)
     };
     row()
         .key("fork-credit")
+        .px(sidebar_v2::footer_pad(p))
         .gap(4.0)
         .center_y()
         .child(line("fork-prefix", "fork:"))
