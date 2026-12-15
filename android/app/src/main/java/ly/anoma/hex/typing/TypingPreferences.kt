@@ -8,6 +8,7 @@ import java.util.Base64
 import java.util.Locale
 import ly.anoma.hex.keyboard.HeldDeleteWords
 import ly.anoma.hex.keyboard.HoldDelay
+import ly.anoma.hex.keyboard.PushToTalkDelay
 import ly.anoma.hex.keyboard.KeyClick
 import ly.anoma.hex.keyboard.KeyVibration
 import ly.anoma.hex.keyboard.KeyboardHeight
@@ -254,6 +255,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var holdDelay: HoldDelay
         get() = HoldDelay.of(prefs.getString(HOLD_DELAY, null))
         set(value) { prefs.edit().putString(HOLD_DELAY, value.key).apply() }
+    var pushToTalkDelayMs: Long
+        get() = prefs.getLong(PUSH_TO_TALK_DELAY_MS, PushToTalkDelay.DEFAULT_MS)
+            .takeIf { it in PushToTalkDelay.choices } ?: PushToTalkDelay.DEFAULT_MS
+        set(value) { prefs.edit().putLong(PUSH_TO_TALK_DELAY_MS, value).apply() }
     /** Labs › Keyboard › Key colors: the keys in [keyColor]'s colours, off by default. */
     var keyColors: Boolean
         get() = prefs.getBoolean(KEY_COLORS, false)
@@ -325,6 +330,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val VOICE_BAR_FROM_MENU = "voiceBarFromMenu"
         const val HEIGHT = "keyboardHeight"
         const val HOLD_DELAY = "holdDelay"
+        const val PUSH_TO_TALK_DELAY_MS = "pushToTalkDelayMs"
         const val HEX_KEY_LEFT = "hexKeyLeft"
         const val VOLUME_IN_MENU = "volumeInMenu"
         const val KEY_CLICK_VOLUME = "keyClickVolume"

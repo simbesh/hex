@@ -189,6 +189,8 @@
     <string name="swipe_delete_letters_detail">滑行输入后按删除键只删除一个字母，而不是整个单词</string>
     <string name="space_hold_cursor">按住空格键移动光标</string>
     <string name="space_hold_cursor_detail">按住空格键后滑动即可移动光标。在 Hex 菜单中切换语言</string>
+    <string name="push_to_talk_delay">按住说话延迟</string>
+    <string name="push_to_talk_delay_detail">按住 Hex 标志多久后开始录音。轻点即可开始免提听写。</string>
     <string name="hold_delay">长按延迟</string>
     <string name="hold_delay_detail">按住按键多久后显示重音字母和符号，或触发空格键的长按操作</string>
     <string name="hold_delay_short">短</string>

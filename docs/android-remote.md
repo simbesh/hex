@@ -83,6 +83,15 @@ view-only; change them on the computer. Older servers without this endpoint
 can still transcribe. Only paired devices can read this summary, and it never
 includes credentials, prompts or vocabulary contents.
 
+## Adjust push-to-talk on the keyboard
+
+Open **Labs → Keyboard → Push-to-talk delay** and choose 100, 150, 200, 250 or
+350 ms (the default). Hold the Hex logo until recording starts, then release
+to finish. A shorter tap starts hands-free dictation. Tap ✓ to finish.
+
+The delay applies only to the logo. **Hold delay** still controls accents,
+symbols and the spacebar. The SwiftKey layout’s comma keeps its 350 ms delay.
+
 ## Sync the phone clipboard to the desktop
 
 On a Wayland Linux desktop, enable **Labs → Remote devices** and **Labs →

@@ -45,6 +45,12 @@ internal enum class HoldDelay(val key: String, val millis: kotlin.Long) {
     }
 }
 
+/** The Hex logo's hold threshold is independent of typing keys and the SwiftKey comma. */
+internal object PushToTalkDelay {
+    const val DEFAULT_MS = 350L
+    val choices = listOf(100L, 150L, 200L, 250L, DEFAULT_MS)
+}
+
 /** The rows one keyboard view was built with: this screen's ([KeyRows]) at [height]. */
 internal class KeySize private constructor(val height: KeyboardHeight, val rows: RowSize) {
     companion object {
