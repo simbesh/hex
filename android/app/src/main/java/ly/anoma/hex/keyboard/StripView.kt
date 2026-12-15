@@ -114,7 +114,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     var choosing = false
     val recording get() = !idle
 
-    // The Hex key: a tap dictates (✓ then finishes), a still hold of 350 ms is push to talk, and
+    // The Hex key: a tap dictates (✓ then finishes), a still hold starts push-to-talk, and
     // a slide of 10 dp opens the menu, as on iPhone. It stays mounted while it turns into ✓, so
     // a hold's own finger-up finishes the dictation it started.
     private var held = false
@@ -293,7 +293,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             MotionEvent.ACTION_DOWN -> {
                 host.flushRollover()
                 held = false; tracking = true; originX = e.x; originY = e.y; v.isPressed = true
-                if (!recording) postDelayed(hold, 350)
+                if (!recording) postDelayed(hold, ime.feedback.pushToTalkDelayMs)
             }
             MotionEvent.ACTION_MOVE -> if (tracking) {
                 if (recording) {

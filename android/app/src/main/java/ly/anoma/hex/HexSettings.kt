@@ -49,6 +49,7 @@ import ly.anoma.hex.keyboard.VoiceOnly
 import ly.anoma.hex.keyboard.ClipboardRules
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.KeyboardHeight
+import ly.anoma.hex.keyboard.PushToTalkDelay
 import ly.anoma.hex.speech.*
 import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
@@ -68,9 +69,10 @@ private enum class Page(val title: Int) {
     Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
-    ClipboardSizes(R.string.clipboard_history_size), HoldDelays(R.string.hold_delay), Sounds(R.string.dictation_sound);
+    ClipboardSizes(R.string.clipboard_history_size), HoldDelays(R.string.hold_delay),
+    PushToTalkDelays(R.string.push_to_talk_delay), Sounds(R.string.dictation_sound);
     val parent get() = when (this) {
-        Diagnostics, KeyColors, ClipboardSizes, HoldDelays, Sounds -> Labs
+        Diagnostics, KeyColors, ClipboardSizes, HoldDelays, PushToTalkDelays, Sounds -> Labs
         Language, Styles, Replacements, WordsFile -> Dictation
         Layout, Height -> Keyboard
         Policy, Licences -> Privacy
@@ -220,6 +222,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val keyColors = remember(revision) { typing.keyColors }
     val keyColor = remember(revision) { typing.keyColor }
     val holdDelay = remember(revision) { typing.holdDelay }
+    val pushToTalkDelayMs = remember(revision) { typing.pushToTalkDelayMs }
     val testOnHome = remember(revision) { typing.testKeyboardOnHome }
     // A hidden field or leaving Labs shows the saved line again, never an unsaved draft.
     LaunchedEffect(page, signature) { if (page != Page.Labs || !signature) signatureDraft = speech.signatureText }
@@ -649,6 +652,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Entry(stringResource(R.string.hold_delay), stringResource(R.string.hold_delay_detail),
                                     value = stringResource(holdDelay.label), action = { open(Page.HoldDelays) })
                                 Rule()
+                                Entry(stringResource(R.string.push_to_talk_delay), stringResource(R.string.push_to_talk_delay_detail),
+                                    value = stringResource(R.string.hold_delay_millis, pushToTalkDelayMs),
+                                    action = { open(Page.PushToTalkDelays) }, titleLines = 2, noteLines = 3)
+                                Rule()
                                 // Labs › Keyboard › Hold space to move the cursor: off, holding the space bar opens the language menu.
                                 Toggle(stringResource(R.string.space_hold_cursor), stringResource(R.string.space_hold_cursor_detail),
                                     spaceHoldCursor) { typing.spaceHoldCursor = it }
@@ -819,6 +826,15 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             if (i != 0) Rule()
                             Entry(stringResource(it.label), stringResource(R.string.hold_delay_millis, it.millis),
                                 value = if (it == holdDelay) "✓" else "", action = { typing.holdDelay = it; open(Page.Labs) })
+                        }
+                    }
+                    Page.PushToTalkDelays -> Card {
+                        PushToTalkDelay.choices.forEachIndexed { i, millis ->
+                            if (i != 0) Rule()
+                            Entry(stringResource(R.string.hold_delay_millis, millis),
+                                note = if (millis == PushToTalkDelay.DEFAULT_MS) stringResource(R.string.hold_delay_default) else null,
+                                value = if (millis == pushToTalkDelayMs) "✓" else "",
+                                action = { typing.pushToTalkDelayMs = millis; open(Page.Labs) })
                         }
                     }
                     Page.Sounds -> SoundSetPage(soundSet) { speech.soundSet = it }

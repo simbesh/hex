@@ -190,6 +190,8 @@
     <string name="swipe_delete_letters_detail">Kaydırmadan sonra Sil tuşu kelimeyi değil tek bir harfi siler</string>
     <string name="space_hold_cursor">İmleci taşımak için boşluk tuşunu basılı tutun</string>
     <string name="space_hold_cursor_detail">İmleci taşımak için boşluk tuşunu basılı tutun, sonra kaydırın. Dili Hex menüsünden değiştirin</string>
+    <string name="push_to_talk_delay">Bas-konuş gecikmesi</string>
+    <string name="push_to_talk_delay_detail">Kaydın başlaması için Hex logosunu ne kadar basılı tutmanız gerektiği. Kısa dokunuşla eller serbest dikte başlar.</string>
     <string name="hold_delay">Basılı tutma gecikmesi</string>
     <string name="hold_delay_detail">Bir tuşun vurgu ve simgelerinin ya da boşluk tuşunun basılı tutmasının devreye girme süresi</string>
     <string name="hold_delay_short">Kısa</string>

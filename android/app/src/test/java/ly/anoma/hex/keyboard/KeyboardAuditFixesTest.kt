@@ -56,6 +56,21 @@ class KeyboardAuditFixesTest {
         override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     }
 
+    @Test fun pushToTalkDelayPersistsIndependentlyOfTypingHolds() {
+        val storage = MemoryPrefs()
+        val prefs = TypingPreferences(storage)
+        assertEquals(350L, prefs.pushToTalkDelayMs)
+        assertEquals(listOf(100L, 150L, 200L, 250L, 350L), PushToTalkDelay.choices)
+        prefs.holdDelay = HoldDelay.Long
+        for (millis in PushToTalkDelay.choices) {
+            prefs.pushToTalkDelayMs = millis
+            assertEquals(millis, TypingPreferences(storage).pushToTalkDelayMs)
+            assertEquals(HoldDelay.Long, prefs.holdDelay)
+        }
+        prefs.pushToTalkDelayMs = 0L
+        assertEquals(350L, prefs.pushToTalkDelayMs)
+    }
+
     /** Simulates an Android InputConnection whose selection updates and surrounding-text visibility can lag behind commits. */
     private class FakeEditor(
         initial: String = "",
