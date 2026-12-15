@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.sqrt
 import kotlinx.coroutines.flow.MutableStateFlow
+import ly.anoma.hex.remote.RemoteSpeech
 
 internal enum class SpeechPhase { Idle, Opening, Listening, Transcribing }
 
@@ -141,7 +142,7 @@ internal class MicCapture(
     /** Speech began in a recording started with a [SpeechEnd] (Labs › Dictation › Speech recognizer for apps). */
     private val speaking: () -> Unit = {},
 ) {
-    private val recognizer = ly.anoma.hex.remote.RemoteSpeech.forPlace(place, recognizer)
+    private val recognizer = RemoteSpeech(recognizer)
     private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?) {
         val job = jobs.incrementAndGet()
         @Volatile var finish = false
@@ -194,7 +195,7 @@ internal class MicCapture(
      * microphone is opened with, so Android counts it for the app that asked (null: Hex's own). */
     fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null) {
         if (active != null) return
-        val ticket = Ticket(options, field, end, audio)
+        val ticket = Ticket(RemoteSpeech.optionsFor(place, options), field, end, audio)
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
         active = ticket
         publish(SpeechPhase.Opening)

@@ -3,13 +3,11 @@ package ly.anoma.hex.typing
 import android.content.Context
 import android.content.SharedPreferences
 import java.security.MessageDigest
-import ly.anoma.hex.keyboard.ClipboardRules
 import java.util.Base64
 import java.util.Locale
 import ly.anoma.hex.keyboard.CustomHeight
 import ly.anoma.hex.keyboard.HeldDeleteWords
 import ly.anoma.hex.keyboard.HoldDelay
-import ly.anoma.hex.keyboard.PushToTalkDelay
 import ly.anoma.hex.keyboard.KeyClick
 import ly.anoma.hex.keyboard.KeyVibration
 import ly.anoma.hex.keyboard.KeyboardHeight
@@ -19,10 +17,7 @@ import ly.anoma.hex.speech.Spoken
 
 internal class TypingPreferences(private val prefs: SharedPreferences) {
     constructor(context: Context) : this(context.getSharedPreferences("typing", Context.MODE_PRIVATE))
-    /** Labs › Typing engine: the bundled Hex model remains the default. */
-    var gboardTyping: Boolean
-        get() = prefs.getBoolean(GBOARD_TYPING, false)
-        set(value) { prefs.edit().putBoolean(GBOARD_TYPING, value).apply() }
+    val fork = ForkTypingPreferences(prefs)
     var layout: Spoken?
         get() = Spoken.matching(prefs.getString("layout", null))
         set(value) { prefs.edit().putString("layout", value?.layoutCode).apply() }
@@ -207,19 +202,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var clipboardHistory: Boolean
         get() = prefs.getBoolean(CLIPBOARD_HISTORY, false)
         set(value) { prefs.edit().putBoolean(CLIPBOARD_HISTORY, value).apply() }
-    var clipboardHistorySize: Int
-        get() = prefs.getInt(CLIPBOARD_HISTORY_SIZE, ClipboardRules.RECENT)
-            .takeIf { it in ClipboardRules.SIZES } ?: ClipboardRules.RECENT
-        set(value) { prefs.edit().putInt(CLIPBOARD_HISTORY_SIZE,
-            value.takeIf { it in ClipboardRules.SIZES } ?: ClipboardRules.RECENT).apply() }
     /** Labs › Keyboard › Offer what I just copied: show recently copied text on the Paste button. Off by default. */
     var offerCopied: Boolean
         get() = prefs.getBoolean(OFFER_COPIED, false)
         set(value) { prefs.edit().putBoolean(OFFER_COPIED, value).apply() }
-    /** Labs › Keyboard › Paste copied images: allow standalone previews and opt into saving images with Clipboard history. */
-    var pasteCopiedImages: Boolean
-        get() = prefs.getBoolean(PASTE_COPIED_IMAGES, false)
-        set(value) { prefs.edit().putBoolean(PASTE_COPIED_IMAGES, value).apply() }
     /** Labs › Keyboard › Password manager suggestions: Android's inline autofill suggestions in the
      * strip, off by default. Hex shows the service's own chips and never reads them. */
     var passwordManagerSuggestions: Boolean
@@ -304,10 +290,6 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var holdDelay: HoldDelay
         get() = HoldDelay.of(prefs.getString(HOLD_DELAY, null))
         set(value) { prefs.edit().putString(HOLD_DELAY, value.key).apply() }
-    var pushToTalkDelayMs: Long
-        get() = prefs.getLong(PUSH_TO_TALK_DELAY_MS, PushToTalkDelay.DEFAULT_MS)
-            .takeIf { it in PushToTalkDelay.choices } ?: PushToTalkDelay.DEFAULT_MS
-        set(value) { prefs.edit().putLong(PUSH_TO_TALK_DELAY_MS, value).apply() }
     /** Labs › Keyboard › Hold delay › Custom's slider, [HoldDelay.CUSTOM_MIN]–[HoldDelay.CUSTOM_MAX] ms (#4070); kept
      * while another step is chosen. */
     var holdDelayCustom: Int
@@ -354,7 +336,6 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(2)).apply()
     }
     companion object {
-        const val GBOARD_TYPING = "gboardTyping"
         const val SUGGEST_SWEAR_WORDS = "suggestSwearWords"
         const val NUMBER_ROW = "numberRow"
         const val LOCAL_CURRENCY = "localCurrency"
@@ -391,10 +372,8 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         /** How many imported words are kept, saved with them. */
         const val IMPORTED_WORDS_COUNT = "importedWordsCount"
         const val PASSWORD_MANAGER_SUGGESTIONS = "passwordManagerSuggestions"
-        const val CLIPBOARD_HISTORY_SIZE = "clipboardHistorySize"
         const val CLIPBOARD_HISTORY = "clipboardHistory"
         const val OFFER_COPIED = "offerCopied"
-        const val PASTE_COPIED_IMAGES = "pasteCopiedImages"
         const val VOICE_ONLY = "voiceOnly"
         const val VOICE_BAR_FROM_MENU = "voiceBarFromMenu"
         const val VOICE_BAR_FIRST = "voiceBarFirst"
@@ -402,7 +381,6 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val CUSTOM_HEIGHT = "customKeyboardHeight"
         const val CUSTOM_HEIGHT_PERCENT = "customKeyboardHeightPercent"
         const val HOLD_DELAY = "holdDelay"
-        const val PUSH_TO_TALK_DELAY_MS = "pushToTalkDelayMs"
         const val HOLD_DELAY_CUSTOM = "holdDelayCustom"
         const val HEX_KEY_LEFT = "hexKeyLeft"
         const val HOLD_SPACE = "holdSpace"

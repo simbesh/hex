@@ -114,12 +114,9 @@
     <string name="keyboard_menu_feedback">Typing feedback</string>
     <string name="keyboard_menu_accents">More characters</string>
     <string name="keyboard_menu_clipboard">Clipboard</string>
-    <string name="keyboard_paste_image">Paste copied image</string>
-    <string name="keyboard_paste_image_failed">Couldn’t paste the image</string>
     <string name="keyboard_paste_copied">Paste “%1$s”</string>
     <string name="keyboard_menu_volume">Volume</string>
     <string name="keyboard_clipboard_empty">Items you copy appear here</string>
-    <string name="keyboard_clipboard_image">Copied image</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="one">Clear %d copied item? Pinned ones stay.</item>
         <item quantity="other">Clear %d copied items? Pinned ones stay.</item>

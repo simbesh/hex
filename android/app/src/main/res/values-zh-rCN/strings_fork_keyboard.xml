@@ -1,0 +1,9 @@
+<resources>
+    <string name="push_to_talk_delay">按住说话延迟</string>
+    <string name="push_to_talk_delay_detail">按住 Hex 标志多久后开始录音。轻点即可开始免提听写。</string>
+    <string name="paste_copied_images">粘贴复制的图片</string>
+    <string name="paste_copied_images_detail">键盘工具关闭时也显示图片预览。开启剪贴板历史记录后，会在这台手机上保存复制的图片，以供稍后使用。</string>
+    <string name="clipboard_history_size">历史记录数量</string>
+    <string name="clipboard_history_size_detail">未固定文字的上限：20、50 或 100 条。调低上限会删除最久未复制或粘贴的文字。固定文字始终排在最前面。</string>
+    <string name="keyboard_clipboard_image">复制的图片</string>
+</resources>

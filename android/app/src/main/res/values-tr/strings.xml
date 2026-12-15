@@ -200,8 +200,6 @@
     <string name="hold_space_cursor_detail_choice">Tuş basılıyken dokunmatik yüzey gibi çalışır. Dili Hex menüsünden değiştirin</string>
     <string name="hold_space_dictation">Dikte et</string>
     <string name="hold_space_dictation_detail">Tuş basılıyken Hex dinler, bıraktığınızda yazar</string>
-    <string name="push_to_talk_delay">Bas-konuş gecikmesi</string>
-    <string name="push_to_talk_delay_detail">Kaydın başlaması için Hex logosunu ne kadar basılı tutmanız gerektiği. Kısa dokunuşla eller serbest dikte başlar.</string>
     <string name="hold_delay">Basılı tutma gecikmesi</string>
     <string name="hold_delay_detail">Bir tuşun vurgu ve simgelerinin ya da boşluk tuşunun basılı tutmasının devreye girme süresi</string>
     <string name="hold_delay_very_short">Çok kısa</string>
@@ -281,8 +279,6 @@
     <string name="adaptive_touch_reset_action">Sıfırla</string>
     <string name="clipboard_history">Pano geçmişi</string>
     <string name="clipboard_history_detail">Kopyalanan metinleri ve Kopyalanan görselleri yapıştır açıkken görselleri bu telefonda saklar. Geçmiş boyutu ve 20 sabitlenmiş öğe sınırı geçerlidir. Görsellerin depolama sınırı vardır. Geçmişi kapatmak her şeyi siler.</string>
-    <string name="paste_copied_images">Kopyalanan görselleri yapıştır</string>
-    <string name="paste_copied_images_detail">Klavye araçları kapalıyken bile görsel önizlemelerini gösterir. Pano geçmişi açıksa kopyalanan görselleri daha sonra kullanmak için bu telefonda saklar.</string>
     <string name="offer_copied">Az önce kopyaladığımı öner</string>
     <string name="offer_copied_detail">Klavye araçları açıkken Yapıştır düğmesi, kopyalanan metni önizler. Yapıştırmak için dokunun, önizlemeyi gizlemek için basılı tutun.</string>
     <string name="password_manager_suggestions">Parola yöneticisi önerileri</string>
@@ -450,6 +446,4 @@
     <string name="quick_hint">Konuşun, sonra Dikteyi bitir\'e dokunun</string>
     <string name="quick_copied">Kopyalandı. Yazdığınız yere yapıştırın.</string>
     <string name="quick_close">Kapat</string>
-    <string name="clipboard_history_size">Geçmiş boyutu</string>
-    <string name="clipboard_history_size_detail">Sabitlenmemiş metin sınırı: 20, 50 veya 100. Azaltmak, en uzun süredir kopyalanmamış veya yapıştırılmamış metinleri siler. Sabitlenmiş metinler başta kalır.</string>
 </resources>

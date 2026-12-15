@@ -22,6 +22,23 @@ class RemoteClientTest {
         try { run(); fail("Expected $problem") } catch (error: RemoteFailure) { assertEquals(problem, error.problem) }
     }
 
+    @Test fun `other apps always get on-device speech while Hex keeps its paired target`() {
+        MockWebServer().use { server ->
+            val paired = options(server, false)
+            val local = FakeLocal()
+            val speech = RemoteSpeech(local)
+            for (place in listOf(DictationPlace.SpeechRequest, DictationPlace.Recognizer)) {
+                val options = RemoteSpeech.optionsFor(place, paired)
+                assertEquals(paired.copy(remote = null), options)
+                speech.decode(shortArrayOf(1), 1, options, 1)
+            }
+            assertEquals(2, local.decoded)
+            assertEquals(0, server.requestCount)
+            for (place in listOf(DictationPlace.Keyboard, DictationPlace.Home, DictationPlace.QuickSettings))
+                assertSame(paired, RemoteSpeech.optionsFor(place, paired))
+        }
+    }
+
     @Test fun `clipboard sends exact UTF8 text with paired authentication`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"copied":true,"notified":true}"""))

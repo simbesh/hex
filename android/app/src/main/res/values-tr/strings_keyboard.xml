@@ -88,7 +88,6 @@
     <string name="keyboard_paste_copied">“%1$s” yapıştır</string>
     <string name="keyboard_menu_volume">Ses düzeyi</string>
     <string name="keyboard_clipboard_empty">Kopyaladığınız öğeler burada görünür</string>
-    <string name="keyboard_clipboard_image">Kopyalanan görsel</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="one">Kopyalanan %d öğe temizlensin mi? Sabitlenenler kalır.</item>
         <item quantity="other">Kopyalanan %d öğe temizlensin mi? Sabitlenenler kalır.</item>

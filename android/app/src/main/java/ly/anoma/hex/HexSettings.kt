@@ -208,10 +208,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val emojiFavourites = remember(revision) { typing.emojiFavourites }
     val keyboardTools = remember(revision) { typing.keyboardTools }
     val toolsBetweenWords = remember(revision) { typing.toolsBetweenWords }
-    val clipboardHistorySize = remember(revision) { typing.clipboardHistorySize }
+    val clipboardHistorySize = remember(revision) { typing.fork.clipboardHistorySize }
     val clipboardHistory = remember(revision) { typing.clipboardHistory }
     val offerCopied = remember(revision) { typing.offerCopied }
-    val pasteCopiedImages = remember(revision) { typing.pasteCopiedImages }
+    val pasteCopiedImages = remember(revision) { typing.fork.pasteCopiedImages }
     val smartQuotes = remember(revision) { typing.smartQuotes }
     val swipeDeleteLetters = remember(revision) { typing.swipeDeleteLetters }
     val holdSpace = remember(revision) { typing.holdSpace }
@@ -255,7 +255,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val keyColor = remember(revision) { typing.keyColor }
     val hardwareKeyboard = remember(revision) { typing.hardwareKeyboard }
     val holdDelay = remember(revision) { typing.holdDelay }
-    val pushToTalkDelayMs = remember(revision) { typing.pushToTalkDelayMs }
+    val pushToTalkDelayMs = remember(revision) { typing.fork.pushToTalkDelayMs }
     val testOnHome = remember(revision) { typing.testKeyboardOnHome }
     // A hidden field or leaving Labs shows the saved line again, never an unsaved draft.
     LaunchedEffect(page, signature) { if (page != Page.Labs || !signature) signatureDraft = speech.signatureText }
@@ -807,7 +807,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     offerCopied, noteLines = Int.MAX_VALUE) { typing.offerCopied = it }
                                 Rule()
                                 Toggle(stringResource(R.string.paste_copied_images), stringResource(R.string.paste_copied_images_detail),
-                                    pasteCopiedImages, noteLines = Int.MAX_VALUE) { typing.pasteCopiedImages = it }
+                                    pasteCopiedImages, noteLines = Int.MAX_VALUE) { typing.fork.pasteCopiedImages = it }
                                 Rule()
                                 Toggle(stringResource(R.string.password_manager_suggestions),
                                     stringResource(R.string.password_manager_suggestions_detail),
@@ -899,7 +899,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         ClipboardRules.SIZES.forEachIndexed { i, size ->
                             if (i != 0) Rule()
                             Entry(size.toString(), value = if (size == clipboardHistorySize) "✓" else "", action = {
-                                typing.clipboardHistorySize = size
+                                typing.fork.clipboardHistorySize = size
                                 ClipboardHistory.items(context)
                                 open(Page.Labs)
                             })
@@ -919,7 +919,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(R.string.hold_delay_millis, millis),
                                 note = if (millis == PushToTalkDelay.DEFAULT_MS) stringResource(R.string.hold_delay_default) else null,
                                 value = if (millis == pushToTalkDelayMs) "✓" else "",
-                                action = { typing.pushToTalkDelayMs = millis; open(Page.Labs) })
+                                action = { typing.fork.pushToTalkDelayMs = millis; open(Page.Labs) })
                         }
                     }
                     Page.Sounds -> SoundSetPage(soundSet) { speech.soundSet = it }

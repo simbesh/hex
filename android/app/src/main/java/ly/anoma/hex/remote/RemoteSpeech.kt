@@ -12,9 +12,9 @@ import java.util.concurrent.atomic.AtomicLong
 internal class RemoteSpeech(private val local: Recognizer) : Recognizer {
     companion object {
         /** Speech requested by another app must remain on this device, even while paired. */
-        fun forPlace(place: DictationPlace, local: Recognizer): Recognizer = when (place) {
-            DictationPlace.Recognizer, DictationPlace.SpeechRequest -> local
-            DictationPlace.Home, DictationPlace.Keyboard, DictationPlace.QuickSettings -> RemoteSpeech(local)
+        fun optionsFor(place: DictationPlace, options: SpeechOptions): SpeechOptions = when (place) {
+            DictationPlace.Recognizer, DictationPlace.SpeechRequest -> options.copy(remote = null)
+            DictationPlace.Home, DictationPlace.Keyboard, DictationPlace.QuickSettings -> options
         }
     }
 

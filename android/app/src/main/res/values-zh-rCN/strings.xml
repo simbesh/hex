@@ -199,8 +199,6 @@
     <string name="hold_space_cursor_detail_choice">按住时按键变成触控板。在 Hex 菜单中切换语言</string>
     <string name="hold_space_dictation">听写</string>
     <string name="hold_space_dictation_detail">按住时 Hex 开始聆听，松开即写入</string>
-    <string name="push_to_talk_delay">按住说话延迟</string>
-    <string name="push_to_talk_delay_detail">按住 Hex 标志多久后开始录音。轻点即可开始免提听写。</string>
     <string name="hold_delay">长按延迟</string>
     <string name="hold_delay_detail">按住按键多久后显示重音字母和符号，或触发空格键的长按操作</string>
     <string name="hold_delay_very_short">很短</string>
@@ -276,8 +274,6 @@
     <string name="adaptive_touch_reset_action">重置</string>
     <string name="clipboard_history">剪贴板历史记录</string>
     <string name="clipboard_history_detail">在这台手机上保存复制的文字。开启“粘贴复制的图片”后，也保存图片。最多保留设定数量的历史记录和 20 条固定内容，图片有存储上限。关闭历史记录会删除所有内容。</string>
-    <string name="paste_copied_images">粘贴复制的图片</string>
-    <string name="paste_copied_images_detail">键盘工具关闭时也显示图片预览。开启剪贴板历史记录后，会在这台手机上保存复制的图片，以供稍后使用。</string>
     <string name="offer_copied">提供刚复制的内容</string>
     <string name="offer_copied_detail">开启键盘工具后，粘贴按钮会预览复制的文字。点按即可粘贴，长按隐藏预览。</string>
     <string name="password_manager_suggestions">密码管理器建议</string>
@@ -439,6 +435,4 @@
     <string name="quick_hint">请说话，然后点按“完成听写”</string>
     <string name="quick_copied">已复制。请粘贴到你刚才输入的位置。</string>
     <string name="quick_close">关闭</string>
-    <string name="clipboard_history_size">历史记录数量</string>
-    <string name="clipboard_history_size_detail">未固定文字的上限：20、50 或 100 条。调低上限会删除最久未复制或粘贴的文字。固定文字始终排在最前面。</string>
 </resources>

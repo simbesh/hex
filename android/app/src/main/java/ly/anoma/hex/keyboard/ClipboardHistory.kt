@@ -195,7 +195,7 @@ internal object ClipboardHistory {
     @Volatile var changed: (() -> Unit)? = null
 
     private fun targetFile(context: Context) = File(context.noBackupFilesDir, FILE)
-    private fun limit(context: Context) = TypingPreferences(context).clipboardHistorySize
+    private fun limit(context: Context) = TypingPreferences(context).fork.clipboardHistorySize
 
     @Synchronized fun items(context: Context): List<ClipboardEntry> {
         if (loaded == null) {
@@ -258,7 +258,7 @@ internal object ClipboardHistory {
 
     @Synchronized private fun keepImage(context: Context, temporary: File, image: StoredClipboardImage, at: Long, epoch: Long) {
         val prefs = TypingPreferences(context)
-        if (epoch != generation || !prefs.clipboardHistory || !prefs.pasteCopiedImages) return
+        if (epoch != generation || !prefs.clipboardHistory || !prefs.fork.pasteCopiedImages) return
         val existing = items(context)
         val next = ClipboardRules.add(existing, image, at, limit(context))
         if (next == existing || next.none { it.content == image }) return

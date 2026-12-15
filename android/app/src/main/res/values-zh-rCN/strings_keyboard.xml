@@ -88,7 +88,6 @@
     <string name="keyboard_paste_copied">粘贴“%1$s”</string>
     <string name="keyboard_menu_volume">音量</string>
     <string name="keyboard_clipboard_empty">你复制的内容会显示在这里</string>
-    <string name="keyboard_clipboard_image">复制的图片</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="other">清除 %d 条复制的内容？已固定的内容会保留。</item>
     </plurals>

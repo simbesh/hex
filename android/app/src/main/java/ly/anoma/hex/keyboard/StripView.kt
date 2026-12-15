@@ -297,7 +297,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             MotionEvent.ACTION_DOWN -> {
                 host.flushRollover()
                 held = false; tracking = true; originX = e.x; originY = e.y; v.isPressed = true
-                if (!recording) postDelayed(hold, ime.feedback.pushToTalkDelayMs)
+                if (!recording) postDelayed(hold, ime.feedback.fork.pushToTalkDelayMs)
             }
             MotionEvent.ACTION_MOVE -> if (tracking) {
                 if (recording) {

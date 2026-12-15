@@ -96,7 +96,7 @@ class HexRecognitionService : RecognitionService() {
                 val audio = runCatching {
                     createContext(ContextParams.Builder().setNextAttributionSource(callback.callingAttributionSource).build())
                 }.getOrNull()
-                capture.start(speech.options(null).copy(remote = null), end = SpeechEnd(SpeechRecognizerLab.quietMs(asked), SpeechRecognizerLab.WAIT_MS),
+                capture.start(speech.options(null), end = SpeechEnd(SpeechRecognizerLab.quietMs(asked), SpeechRecognizerLab.WAIT_MS),
                     audio = audio)
             }
         }
