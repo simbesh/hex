@@ -216,3 +216,39 @@ used unchanged; this fork installs or starts no VPN.
   the Linux Labs golden and added focused clipboard-control goldens. Emulator
   preferences were restored and its temporary fixture app removed. Physical
   phone background/idle behaviour was not exercised in this validation.
+
+## Upstream refresh (2026-12-16)
+
+- Integrated anomalyco through `7aed8730` (desktop 3.8.1, Android 0.2.3,
+  code 6). Reviewed Carl's five first-parent commits through `d835df52`.
+  [The inspection record](remote-upstream.json) explains each decision.
+  No new Carl patch or pairing migration was needed.
+- Verified the [maintenance check](fork-maintenance.md) against the previous
+  fork tip and the integrated branch. It reported 19 non-snapshot conflicts
+  and 126 snapshot conflicts before integration and zero afterward. Both
+  disposable Git history tests passed.
+- The local Linux binary built and passed strict Clippy. Reviewed 220 new or
+  changed desktop snapshots across light and dark themes. Verified that the
+  fork credit fits between the version row and OpenCode credit, including a
+  minimum-size window with a translated meeting restart delay.
+- Both Android ARM64 and x86_64 debug builds and 627 JVM tests passed. Checked
+  application ID, version, ABI and the development signing certificate. The
+  110 site tests and actionlint on the unchanged release workflow passed.
+- An isolated desktop server accepted a timestamped pairing, served read-only
+  settings and rejected unauthenticated and revoked requests. Plain, timed
+  and streaming fixture responses completed while the device metadata lock
+  was held. Last use advanced only after delivery and lock release.
+- An Android 16 emulator paired through the settings form, showed the desktop
+  model and transcribed a 22-word fixture on the desktop with fallback off.
+  Audio was injected through an isolated audio device. Temporary pairings
+  were revoked. This did not exercise a physical phone microphone.
+- The broad desktop run covered 1,348 UI, remote, local API, Labs, settings
+  and localization tests. Five initially failed. After correcting the
+  sidebar layout, scrolling to the language picker, checking both credits
+  and sending short HTTP test requests in one write, all 94 targeted checks
+  passed. The malformed-request test also passed 20 consecutive runs.
+- One known failure remains in `the_first_run_moves_cleanly`. The reduced
+  motion handoff reported two flashes of the message bubble in frames 44–55.
+  A separate build of the upstream desktop code at `7aed8730` reproduced both
+  findings at the same coordinates. Neither the animation nor its test
+  thresholds were changed here.
