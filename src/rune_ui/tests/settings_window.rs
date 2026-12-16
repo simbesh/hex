@@ -170,8 +170,10 @@ fn whats_new_follows_labs_and_the_idle_footer_has_no_empty_status_line() {
     let rule = rect("footer-rule");
     assert_eq!((rule[0], rule[2]), (sidebar[0], sidebar[2]));
     let check = rect("update-check");
+    let fork = rect("fork-credit");
     let credit = rect("built-with-opencode");
-    assert_eq!(check[1] + check[3], credit[1]);
+    assert_eq!(check[1] + check[3], fork[1]);
+    assert_eq!(fork[1] + fork[3], credit[1]);
 }
 
 #[test]
