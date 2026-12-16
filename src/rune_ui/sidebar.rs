@@ -301,8 +301,13 @@ fn rule(p: Paint, key: &str) -> El {
 }
 
 pub(super) fn sidebar(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
+    // A translated restart explanation and a wrapped Quit can consume two
+    // extra lines. Keep all the navigation and both credits in view.
+    let compact =
+        ui.restart_hold.is_some() && cx.window_size().1 < MIN_WINDOW_SIZE.1 + 2.0 * FOOTER_LINE;
     let labs_slot = nav_slot(
         p,
+        compact,
         "nav-labs",
         &labs::LABS_ICON,
         tr("Labs"),
@@ -313,7 +318,7 @@ pub(super) fn sidebar(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
             }
         },
     );
-    let whats_new = pane_slot(ui, p, Pane::WhatsNew);
+    let whats_new = pane_slot(ui, p, compact, Pane::WhatsNew);
     // Labs › New settings window: Labs goes last, as in the design.
     let mut tail = [labs_slot, whats_new];
     if p.rows_v2 {
@@ -323,7 +328,7 @@ pub(super) fn sidebar(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
         .children(
             labs::main_panes(ui)
                 .into_iter()
-                .map(|pane| pane_slot(ui, p, pane)),
+                .map(|pane| pane_slot(ui, p, compact, pane)),
         )
         .children(tail);
     let (width, edge) = if p.rows_v2 {
@@ -359,12 +364,13 @@ pub(super) fn sidebar(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
         .child(footer(ui, p, cx))
 }
 
-fn pane_slot(ui: &Ui, p: Paint, pane: Pane) -> El {
+fn pane_slot(ui: &Ui, p: Paint, compact: bool, pane: Pane) -> El {
     #[cfg(all(target_os = "macos", hex_capture))]
     if pane == Pane::Annotate && Pane::Screenshots.shown(ui) {
         let selected = matches!(ui.pane, Pane::Annotate | Pane::Screenshots) && !ui.labs_open;
         return nav_slot(
             p,
+            compact,
             "nav-capture",
             &icons::CAMERA,
             tr("Capture"),
@@ -378,6 +384,7 @@ fn pane_slot(ui: &Ui, p: Paint, pane: Pane) -> El {
     }
     nav_slot(
         p,
+        compact,
         pane.key(),
         pane.icon(),
         pane.title(),
@@ -763,6 +770,7 @@ fn version_badge(version: &str) -> String {
 /// selects it.
 fn nav_slot(
     p: Paint,
+    compact: bool,
     key: &'static str,
     glyph: &'static Icon,
     title: &'static str,
@@ -784,6 +792,7 @@ fn nav_slot(
     } else {
         (METRICS.nav_h, SIDEBAR_PAD, 8.0, p.k.radius.md)
     };
+    let h = if compact { h - 4.0 } else { h };
     let radius = tune!(p, nav_radius, corner, radius);
     let lead = if v2 {
         sidebar_v2::tile(p, key, glyph).key("icon")
