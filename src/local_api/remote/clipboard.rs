@@ -180,6 +180,7 @@ mod tests {
         HttpRequest {
             method: "POST".into(),
             path: "/remote/clipboard".into(),
+            host: None,
             authorization: None,
             dictation_token: None,
             stream_token: None,
@@ -246,6 +247,7 @@ mod tests {
         let request = HttpRequest {
             method: "POST".into(),
             path: "/remote/clipboard".into(),
+            host: None,
             authorization: None,
             dictation_token: None,
             stream_token: None,

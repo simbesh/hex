@@ -1,0 +1,9 @@
+<resources>
+    <string name="push_to_talk_delay">Bas-konuş gecikmesi</string>
+    <string name="push_to_talk_delay_detail">Kaydın başlaması için Hex logosunu ne kadar basılı tutmanız gerektiği. Kısa dokunuşla eller serbest dikte başlar.</string>
+    <string name="paste_copied_images">Kopyalanan görselleri yapıştır</string>
+    <string name="paste_copied_images_detail">Klavye araçları kapalıyken bile görsel önizlemelerini gösterir. Pano geçmişi açıksa kopyalanan görselleri daha sonra kullanmak için bu telefonda saklar.</string>
+    <string name="clipboard_history_size">Geçmiş boyutu</string>
+    <string name="clipboard_history_size_detail">Sabitlenmemiş metin sınırı: 20, 50 veya 100. Azaltmak, en uzun süredir kopyalanmamış veya yapıştırılmamış metinleri siler. Sabitlenmiş metinler başta kalır.</string>
+    <string name="keyboard_clipboard_image">Kopyalanan görsel</string>
+</resources>

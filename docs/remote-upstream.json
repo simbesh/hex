@@ -1,11 +1,19 @@
 {
   "upstream": "https://github.com/anomalyco/hex",
-  "upstreamBase": "18afcb20a6dbf74f003173ae349e8480689b2527",
+  "upstreamBase": "7aed87305964fa60799346420815976f8770879e",
   "carl": "https://github.com/carlassmann/hex",
-  "carlBaseline": "8deb95aa879e1f5c7833d382559855996df6b620",
+  "carlBaseline": "d835df5203758b0f78483c36df3d421f149c4c99",
   "carlServerCommit": "87c53a3b9b2cb887072a2b248a6ff8da0342ddd3",
   "importedAs": "46037523585030da27cc91fd60448a890ec055f5",
-  "inspectedOn": "2026-12-06",
+  "inspectedOn": "2026-12-16",
   "protocol": "POST /pair; POST /remote/dictations?progress=1; NDJSON stage=done/failed",
-  "notes": "Merged anomalyco/dev through 18afcb20 (113 commits), including Android keyboard reliability/performance and Linux audio, dictation and desktop updates. Preserved fork remote protocol, pairing, settings, response-before-usage ordering, Android updater and persistent clipboard history. Reviewed Carl 8deb95aa879e1f5c7833d382559855996df6b620: iOS-only fix inserts paired-server text without client reprocessing; not imported because this refresh targets Android/Linux and Android already preserves processed remote text. No new Carl server/protocol fixes; iOS fix remains deferred if this fork ships an iOS client."
+  "notes": "Merged 354 anomalyco commits through 7aed8730. Desktop 3.8.1, Android 0.2.3 (6). Preserved pairings and remote wire format. No new Carl patches imported.",
+  "carlReview": {
+    "e8c64e2c": "The Windows listener already receives the shutdown event. Remote editing UI is outside our server and Android client.",
+    "f4835fc2": "The request ID fix targets paired remote editing, which this fork does not implement. No applicable change to our transcription responses.",
+    "2e992640": "Revisit pause chunks and model context if adding the macOS paired client. The Android client sends complete clips.",
+    "e2aab3a7": "iOS bundle ID audit only.",
+    "d835df52": "Upstream 3.7.0 merge. No additional remote server fix.",
+    "8deb95aa": "Still deferred for a possible iOS client. Android already inserts processed server text without reprocessing it."
+  }
 }

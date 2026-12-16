@@ -119,7 +119,7 @@ pub(super) fn timed_with_phases(
             inference_ms: millis(started.elapsed()),
         };
         let _ = send.send((result, phases));
-        Ok(text)
+        Ok(text.into())
     });
     engine
         .foreground(samples, offline)?

@@ -40,7 +40,7 @@ internal class ClipboardPaster(private val ime: HexKeyboard, private val clipboa
     }
 
     private fun pasteCurrentImageWithoutPreview(): Boolean {
-        if (!ime.feedback.keyboardTools && !ime.feedback.pasteCopiedImages) return false
+        if (!ime.feedback.keyboardTools && !ime.feedback.fork.pasteCopiedImages) return false
         val types = ime.currentInputEditorInfo?.contentMimeTypes.orEmpty().toList()
         if (types.isEmpty()) return false
         val description = clipboard.primaryClipDescription ?: return false

@@ -48,6 +48,7 @@ import ly.anoma.hex.keyboard.hexClip
 import ly.anoma.hex.keyboard.VoiceOnly
 import ly.anoma.hex.keyboard.ClipboardRules
 import ly.anoma.hex.keyboard.HoldDelay
+import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyboardHeight
 import ly.anoma.hex.keyboard.PushToTalkDelay
 import ly.anoma.hex.speech.*
@@ -70,9 +71,9 @@ private enum class Page(val title: Int) {
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
     ClipboardSizes(R.string.clipboard_history_size), HoldDelays(R.string.hold_delay),
-    PushToTalkDelays(R.string.push_to_talk_delay), Sounds(R.string.dictation_sound);
+    Holds(R.string.hold_space), PushToTalkDelays(R.string.push_to_talk_delay), Sounds(R.string.dictation_sound);
     val parent get() = when (this) {
-        Diagnostics, KeyColors, ClipboardSizes, HoldDelays, PushToTalkDelays, Sounds -> Labs
+        Diagnostics, KeyColors, ClipboardSizes, HoldDelays, Holds, PushToTalkDelays, Sounds -> Labs
         Language, Styles, Replacements, WordsFile -> Dictation
         Layout, Height -> Keyboard
         Policy, Licences -> Privacy
@@ -102,9 +103,25 @@ internal val KeyboardHeight.label get() = when (this) {
 
 /** A Labs › Keyboard › Hold delay step's name. */
 internal val HoldDelay.label get() = when (this) {
+    HoldDelay.VeryShort -> R.string.hold_delay_very_short
     HoldDelay.Short -> R.string.hold_delay_short
     HoldDelay.Default -> R.string.hold_delay_default
     HoldDelay.Long -> R.string.hold_delay_long
+    HoldDelay.Custom -> R.string.hold_delay_custom
+}
+
+/** A Labs › Keyboard › Hold space choice's name. */
+internal val HoldSpace.label get() = when (this) {
+    HoldSpace.Languages -> R.string.hold_space_languages
+    HoldSpace.Cursor -> R.string.hold_space_cursor_choice
+    HoldSpace.Dictation -> R.string.hold_space_dictation
+}
+
+/** A Labs › Keyboard › Hold space choice's line under its name. */
+private val HoldSpace.detail get() = when (this) {
+    HoldSpace.Languages -> R.string.hold_space_languages_detail
+    HoldSpace.Cursor -> R.string.hold_space_cursor_detail_choice
+    HoldSpace.Dictation -> R.string.hold_space_dictation_detail
 }
 
 /** Faster English dictation's download problem, on its Labs row and the Dictation page's line. */
@@ -149,12 +166,19 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val selectedLanguage = remember(revision) { speech.language }
     val listening = selectedLanguage == null && automaticChoices.size > 1
     val languageList = automaticChoices.joinToString(stringResource(R.string.language_list_separator)) { it.label }
-    val selectedLayout = remember(revision) { typing.layout }
+    val selectedLayout = remember(revision) { typing.layout?.takeIf { !it.labs || (it == Spoken.Arabic && typing.arabicLayout) } }
     val height = remember(revision) { typing.height }
+    // Labs › Keyboard › Custom height: its percent stands in for Height's step while it is on.
+    val customHeight = remember(revision) { if (typing.customHeight) typing.customHeightPercent else null }
     val style = remember(revision) { speech.style }
     val translate = remember(revision) { speech.translation }
     val translatable = remember(revision, LocalConfiguration.current) { speech.translatable }
     val clean = remember(revision) { speech.clean }
+    // Cleanup repairs English, Spanish, German and Norwegian. Automatic can choose among several:
+    // one without rules is enough that a switch reading On would promise a cleanup nothing runs.
+    val cleanAvailable = remember(revision, LocalConfiguration.current) {
+        (if (selectedLanguage != null) listOf(selectedLanguage) else automaticChoices).all { SpokenCleanup.supports(it.code) }
+    }
     val lowercase = remember(revision) { speech.lowercase }
     val endWithPeriod = remember(revision) { speech.endWithPeriod }
     val formatLists = remember(revision) { speech.formatLists }
@@ -165,6 +189,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val imports = remember(revision) { words.imports }
     var vocabularyDraft by remember(imports) { mutableStateOf(speech.vocabularyTerms.joinToString("\n")) }
     val signature = remember(revision) { speech.signature }
+    val signatureSameLine = remember(revision) { speech.signatureSameLine }
     val fastEnglish = remember(revision) { speech.fastEnglish }
     val pickModel = remember(revision) { speech.pickModel }
     // Labs › Pick the English model for this phone chose faster English dictation, and nobody turned it off since.
@@ -180,15 +205,16 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     var signatureDraft by remember { mutableStateOf(speech.signatureText) }
     val emojiSuggestions = remember(revision) { typing.emojiSuggestions }
     val emojiSearch = remember(revision) { typing.emojiSearch }
+    val emojiFavourites = remember(revision) { typing.emojiFavourites }
     val keyboardTools = remember(revision) { typing.keyboardTools }
     val toolsBetweenWords = remember(revision) { typing.toolsBetweenWords }
-    val clipboardHistorySize = remember(revision) { typing.clipboardHistorySize }
+    val clipboardHistorySize = remember(revision) { typing.fork.clipboardHistorySize }
     val clipboardHistory = remember(revision) { typing.clipboardHistory }
     val offerCopied = remember(revision) { typing.offerCopied }
-    val pasteCopiedImages = remember(revision) { typing.pasteCopiedImages }
+    val pasteCopiedImages = remember(revision) { typing.fork.pasteCopiedImages }
     val smartQuotes = remember(revision) { typing.smartQuotes }
     val swipeDeleteLetters = remember(revision) { typing.swipeDeleteLetters }
-    val spaceHoldCursor = remember(revision) { typing.spaceHoldCursor }
+    val holdSpace = remember(revision) { typing.holdSpace }
     val marksTakeFixSpace = remember(revision) { typing.marksTakeFixSpace }
     val marksKeepSpace = remember(revision) { typing.marksKeepSpace }
     val holdClick = remember(revision) { typing.holdClick }
@@ -196,6 +222,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val closingQuoteTakesSpace = remember(revision) { typing.closingQuoteTakesSpace }
     val swiftKeyLayout = remember(revision) { typing.swiftKeyLayout }
     val compactGerman = remember(revision) { typing.compactGerman }
+    val hungarianQwerty = remember(revision) { typing.hungarianQwerty }
+    val arabicLayout = remember(revision) { typing.arabicLayout }
     val learnWords = remember(revision) { typing.learnWords }
     val adaptiveTouch = remember(revision) { typing.adaptiveTouch }
     val fastTaps = remember(revision) { typing.fastTaps }
@@ -211,18 +239,23 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val passwordManager = remember(revision) { typing.passwordManagerSuggestions }
     val voiceOnly = remember(revision) { typing.voiceOnly }
     val voiceBarFromMenu = remember(revision) { typing.voiceBarFromMenu }
+    val voiceBarFirst = remember(revision) { typing.voiceBarFirst }
     val hexKeyLeft = remember(revision) { typing.hexKeyLeft }
     val volumeInMenu = remember(revision) { typing.volumeInMenu }
+    val recentLanguagesFirst = remember(revision) { typing.recentLanguagesFirst }
     // Labs › Dictate from Quick Settings is the tile service's enabled state, not a preference.
     var quickDictation by remember { mutableStateOf(QuickDictation.enabled(context)) }
     // Labs › Keyboard › Answer apps' speech requests is the speech activity's enabled state, not a preference.
     var speechRequests by remember { mutableStateOf(SpeechRequests.enabled(context)) }
+    // Labs › Dictation › Speech recognizer for apps is the recognition service's enabled state, not a preference.
+    var speechRecognizer by remember { mutableStateOf(SpeechRecognizerLab.enabled(context)) }
     val dictationSounds = remember(revision) { speech.dictationSounds }
     val soundSet = remember(revision) { speech.soundSet }
     val keyColors = remember(revision) { typing.keyColors }
     val keyColor = remember(revision) { typing.keyColor }
+    val hardwareKeyboard = remember(revision) { typing.hardwareKeyboard }
     val holdDelay = remember(revision) { typing.holdDelay }
-    val pushToTalkDelayMs = remember(revision) { typing.pushToTalkDelayMs }
+    val pushToTalkDelayMs = remember(revision) { typing.fork.pushToTalkDelayMs }
     val testOnHome = remember(revision) { typing.testKeyboardOnHome }
     // A hidden field or leaving Labs shows the saved line again, never an unsaved draft.
     LaunchedEffect(page, signature) { if (page != Page.Labs || !signature) signatureDraft = speech.signatureText }
@@ -387,7 +420,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 listening -> R.string.settings_translate_heard
                                 else -> R.string.settings_translate_detail
                             }), translate, noteLines = 3) { speech.translation = it }
-                            Rule(); Toggle(stringResource(R.string.settings_clean), stringResource(R.string.settings_clean_detail), clean) { speech.clean = it }
+                            Rule(); Toggle(stringResource(R.string.settings_clean),
+                                stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
+                                clean && cleanAvailable, enabled = cleanAvailable) { speech.clean = it }
                             Rule(); Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.dictation_vocabulary_detail),
                                 customVocabulary) { speech.customVocabulary = it }
                             if (customVocabulary) {
@@ -425,7 +460,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(R.string.settings_keyboard_layout),
                                 if (selectedLayout == null) stringResource(R.string.settings_layout_follows, automatic.label) else null,
                                 selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) })
-                            Rule(); Entry(stringResource(R.string.settings_keyboard_height), value = stringResource(height.label), action = { open(Page.Height) })
+                            Rule(); Entry(stringResource(R.string.settings_keyboard_height),
+                                value = if (customHeight != null) stringResource(R.string.custom_height_percent, customHeight) else stringResource(height.label),
+                                action = { open(Page.Height) })
                             Rule(); Toggle(stringResource(R.string.settings_auto_capitalisation), stringResource(R.string.settings_auto_capitalisation_detail),
                                 autoCapitalize) { typing.autoCapitalize = it }
                             Rule(); Toggle(stringResource(R.string.settings_autocorrect), stringResource(R.string.settings_autocorrect_detail), autocorrect) { typing.autocorrect = it }
@@ -465,6 +502,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Entry(stringResource(name), stringResource(keeps), titleLines = Int.MAX_VALUE, noteLines = Int.MAX_VALUE)
                             }
                         }
+                        Label(stringResource(R.string.settings_privacy_speech_requests), muted = true, size = 14, lines = Int.MAX_VALUE)
+                        Label(stringResource(R.string.settings_privacy_speech_recognizer), muted = true, size = 14, lines = Int.MAX_VALUE)
                         Label(stringResource(R.string.settings_privacy_feedback), muted = true, size = 14, lines = Int.MAX_VALUE)
                         // Hex Preview's update check; Play builds have none.
                         stringResource(R.string.settings_privacy_updates).takeIf { it.isNotEmpty() }?.let {
@@ -584,6 +623,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     QuickDictation.setEnabled(context, it); quickDictation = it
                                 }
                                 Rule()
+                                Toggle(stringResource(R.string.speech_recognizer), stringResource(R.string.speech_recognizer_detail),
+                                    speechRecognizer, noteLines = Int.MAX_VALUE) {
+                                    SpeechRecognizerLab.setEnabled(context, it); speechRecognizer = it
+                                }
+                                Rule()
                                 // Labs › Dictation sounds: off, dictation is silent and no sound is loaded.
                                 DictationSoundRows(dictationSounds, soundSet, { speech.dictationSounds = it }) { open(Page.Sounds) }
                             }
@@ -612,11 +656,19 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                             Signature.Problem.Length -> R.string.signature_too_long
                                         }), size = 13, muted = true)
                                     }
+                                    Rule()
+                                    Toggle(stringResource(R.string.signature_same_line), null,
+                                        signatureSameLine) { speech.signatureSameLine = it }
                                 }
                             }
                             Label(stringResource(R.string.labs_keyboard), muted = true, size = 14,
                                 mod = Modifier.padding(start = 16.dp))
                             Card {
+                                // Labs › Keyboard › Hardware keyboard: off, Android hides the input view with a
+                                // physical keyboard attached and no key of it is read.
+                                Toggle(stringResource(R.string.hardware_keyboard), stringResource(R.string.hardware_keyboard_detail),
+                                    hardwareKeyboard, noteLines = Int.MAX_VALUE) { typing.hardwareKeyboard = it }
+                                Rule()
                                 Toggle(stringResource(R.string.letter_symbols), stringResource(R.string.letter_symbols_detail),
                                     letterSymbols) { typing.letterSymbols = it }
                                 Rule()
@@ -632,6 +684,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 // Labs › Keyboard › Emoji search: off, the emoji panel has no search bar.
                                 Toggle(stringResource(R.string.emoji_search), stringResource(R.string.emoji_search_detail),
                                     emojiSearch) { typing.emojiSearch = it }
+                                Rule()
+                                // Labs › Keyboard › Emoji favourites: off, the panel is the picker's alone and no pins are read.
+                                Toggle(stringResource(R.string.emoji_favourites), stringResource(R.string.emoji_favourites_detail),
+                                    emojiFavourites, noteLines = Int.MAX_VALUE) { typing.emojiFavourites = it }
                                 Rule()
                                 Toggle(stringResource(R.string.keyboard_tools), stringResource(R.string.keyboard_tools_detail),
                                     keyboardTools) { typing.keyboardTools = it }
@@ -650,15 +706,16 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Rule()
                                 // Labs › Keyboard › Hold delay: Default is today's timing, so it is the lab off.
                                 Entry(stringResource(R.string.hold_delay), stringResource(R.string.hold_delay_detail),
-                                    value = stringResource(holdDelay.label), action = { open(Page.HoldDelays) })
+                                    value = if (holdDelay == HoldDelay.Custom) stringResource(R.string.hold_delay_millis, typing.holdKeysMillis)
+                                        else stringResource(holdDelay.label), action = { open(Page.HoldDelays) })
                                 Rule()
                                 Entry(stringResource(R.string.push_to_talk_delay), stringResource(R.string.push_to_talk_delay_detail),
                                     value = stringResource(R.string.hold_delay_millis, pushToTalkDelayMs),
                                     action = { open(Page.PushToTalkDelays) }, titleLines = 2, noteLines = 3)
                                 Rule()
-                                // Labs › Keyboard › Hold space to move the cursor: off, holding the space bar opens the language menu.
-                                Toggle(stringResource(R.string.space_hold_cursor), stringResource(R.string.space_hold_cursor_detail),
-                                    spaceHoldCursor) { typing.spaceHoldCursor = it }
+                                // Labs › Keyboard › Hold space: Change language is what a hold has always done, so it is the lab off.
+                                Entry(stringResource(R.string.hold_space), stringResource(R.string.hold_space_detail),
+                                    value = stringResource(holdSpace.label), action = { open(Page.Holds) })
                                 Rule()
                                 TypingEngineRows(typing, revision)
                                 Rule()
@@ -684,6 +741,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Rule()
                                 Toggle(stringResource(R.string.compact_german), stringResource(R.string.compact_german_detail),
                                     compactGerman) { typing.compactGerman = it }
+                                Rule()
+                                Toggle(stringResource(R.string.hungarian_qwerty), stringResource(R.string.hungarian_qwerty_detail),
+                                    hungarianQwerty) { typing.hungarianQwerty = it }
+                                // Labs › Keyboard › Arabic layout: off, العربية is not listed in Keyboard › Keyboard layout,
+                                // and a layout chosen before is kept until the lab is on again.
+                                Toggle(stringResource(R.string.arabic_layout), stringResource(R.string.arabic_layout_detail),
+                                    arabicLayout, noteLines = Int.MAX_VALUE) { typing.arabicLayout = it }
                                 Rule()
                                 Toggle(stringResource(R.string.learn_words), stringResource(R.string.learn_words_detail),
                                     learnWords) { typing.learnWords = it }
@@ -743,14 +807,16 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     offerCopied, noteLines = Int.MAX_VALUE) { typing.offerCopied = it }
                                 Rule()
                                 Toggle(stringResource(R.string.paste_copied_images), stringResource(R.string.paste_copied_images_detail),
-                                    pasteCopiedImages, noteLines = Int.MAX_VALUE) { typing.pasteCopiedImages = it }
+                                    pasteCopiedImages, noteLines = Int.MAX_VALUE) { typing.fork.pasteCopiedImages = it }
                                 Rule()
                                 Toggle(stringResource(R.string.password_manager_suggestions),
                                     stringResource(R.string.password_manager_suggestions_detail),
                                     passwordManager) { typing.passwordManagerSuggestions = it }
                                 Rule()
                                 Toggle(stringResource(R.string.voice_only_mode), stringResource(R.string.voice_only_detail),
-                                    voiceOnly) { typing.voiceOnly = it; VoiceOnly.setEnabledFromSettings(context, it) }
+                                    voiceOnly, noteLines = Int.MAX_VALUE) {
+                                    typing.voiceOnly = it; VoiceOnly.setEnabledFromSettings(context, it)
+                                }
                                 Rule()
                                 Toggle(stringResource(R.string.speech_requests), stringResource(R.string.speech_requests_detail),
                                     speechRequests, noteLines = Int.MAX_VALUE) {
@@ -761,6 +827,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Toggle(stringResource(R.string.voice_bar_from_menu), stringResource(R.string.voice_bar_from_menu_detail),
                                     voiceBarFromMenu) { typing.voiceBarFromMenu = it }
                                 Rule()
+                                // Labs › Keyboard › Open as the voice bar: needs Voice bar from the Hex menu; off, the keys show as before.
+                                Toggle(stringResource(R.string.voice_bar_first), stringResource(R.string.voice_bar_first_detail),
+                                    voiceBarFirst, noteLines = Int.MAX_VALUE) { typing.voiceBarFirst = it }
+                                Rule()
                                 // Labs › Keyboard › Hex key on the left: off, the Hex key stays at the strip's right end.
                                 Toggle(stringResource(R.string.hex_key_left), stringResource(R.string.hex_key_left_detail),
                                     hexKeyLeft) { typing.hexKeyLeft = it }
@@ -769,11 +839,19 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Toggle(stringResource(R.string.volume_in_menu), stringResource(R.string.volume_in_menu_detail),
                                     volumeInMenu) { typing.volumeInMenu = it }
                                 Rule()
+                                // Labs › Keyboard › Recent languages first: off, the Language page keeps its fixed order.
+                                Toggle(stringResource(R.string.recent_languages_first),
+                                    stringResource(R.string.recent_languages_first_detail),
+                                    recentLanguagesFirst) { typing.recentLanguagesFirst = it }
+                                Rule()
                                 // Labs › Keyboard › Key click volume: off, the keys click at the phone's own level.
                                 KeyClickRows(typing, revision)
                                 Rule()
                                 // Labs › Keyboard › Keypress vibration strength: off, typing taps are the phone's usual tap.
                                 KeyVibrationRows(typing, revision)
+                                Rule()
+                                // Labs › Keyboard › Custom height: off, the keys are Settings › Keyboard › Height's step.
+                                CustomHeightRows(typing, revision)
                                 Rule()
                                 // Labs › Keyboard › Key colors: iPhone Hex's key themes, the keys only. Off, the keys are
                                 // Automatic's whatever Color says; the choice is kept for the next time it is on.
@@ -798,11 +876,17 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                         }
                     }
-                    // Gboard's list of heights, Normal in the middle; the keyboard changes the next time it opens.
+                    // Gboard's list of heights, Normal in the middle; the keyboard changes the next time it opens. With Labs ›
+                    // Keyboard › Custom height on, a step moves its slider there, and the step at its percent is ticked.
                     Page.Height -> Card {
                         KeyboardHeight.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
-                            Entry(stringResource(it.label), value = if (it == height) "✓" else "", action = { typing.height = it; open(Page.Keyboard) })
+                            val ticked = if (customHeight != null) it.percent == customHeight else it == height
+                            Entry(stringResource(it.label), value = if (ticked) "✓" else "", action = {
+                                typing.height = it
+                                if (customHeight != null) typing.customHeightPercent = it.percent
+                                open(Page.Keyboard)
+                            })
                         }
                     }
                     Page.KeyColors -> Card {
@@ -815,17 +899,18 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         ClipboardRules.SIZES.forEachIndexed { i, size ->
                             if (i != 0) Rule()
                             Entry(size.toString(), value = if (size == clipboardHistorySize) "✓" else "", action = {
-                                typing.clipboardHistorySize = size
+                                typing.fork.clipboardHistorySize = size
                                 ClipboardHistory.items(context)
                                 open(Page.Labs)
                             })
                         }
                     }
-                    Page.HoldDelays -> Card {
-                        HoldDelay.entries.forEachIndexed { i, it ->
+                    Page.HoldDelays -> HoldDelayPage(typing, revision, holdDelay) { open(Page.Labs) }
+                    Page.Holds -> Card {
+                        HoldSpace.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
-                            Entry(stringResource(it.label), stringResource(R.string.hold_delay_millis, it.millis),
-                                value = if (it == holdDelay) "✓" else "", action = { typing.holdDelay = it; open(Page.Labs) })
+                            Entry(stringResource(it.label), stringResource(it.detail),
+                                value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; open(Page.Labs) })
                         }
                     }
                     Page.PushToTalkDelays -> Card {
@@ -834,7 +919,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(R.string.hold_delay_millis, millis),
                                 note = if (millis == PushToTalkDelay.DEFAULT_MS) stringResource(R.string.hold_delay_default) else null,
                                 value = if (millis == pushToTalkDelayMs) "✓" else "",
-                                action = { typing.pushToTalkDelayMs = millis; open(Page.Labs) })
+                                action = { typing.fork.pushToTalkDelayMs = millis; open(Page.Labs) })
                         }
                     }
                     Page.Sounds -> SoundSetPage(soundSet) { speech.soundSet = it }
@@ -848,7 +933,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         val layout = page == Page.Layout
                         // Layouts and dictation languages are separate lists that happen to match today.
                         val choices: List<Triple<String?, Boolean, () -> Unit>> =
-                            if (layout) (listOf(null) + Spoken.entries).map { Triple(it?.label, it == selectedLayout, { typing.layout = it }) }
+                            if (layout) (listOf(null) + Spoken.available(arabicLayout)).map { Triple(it?.label, it == selectedLayout, { typing.layout = it }) }
                             else (listOf(null) + DictationLanguage.entries).map { Triple(it?.label, it == selectedLanguage, { speech.language = it }) }
                         choices.forEachIndexed { i, (label, chosen, pick) ->
                             if (i != 0) Rule()

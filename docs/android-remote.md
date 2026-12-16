@@ -181,6 +181,9 @@ to update the same installation. Production signing is a separate step.
 
 ## Keep the fork current
 
+See [the fork maintenance guide](fork-maintenance.md) for the change register,
+merge conflict check and validation steps.
+
 `docs/remote-upstream.json` records the upstream base, Carl's inspected head
 and the imported server commit. The cherry-pick preserves his authorship and
 source SHA. We own subsequent Android, networking and compatibility changes.

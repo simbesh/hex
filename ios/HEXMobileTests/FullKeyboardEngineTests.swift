@@ -295,21 +295,57 @@ final class FullKeyboardEngineTests: XCTestCase {
         XCTAssertNotEqual(try XCTUnwrap(AdaptiveTouchGeometry(layout: engine.layout)).key, punctuation)
     }
 
-    /// Settings › Labs › Dvorak punctuation keys: a URL or email field already has its own
-    /// `.` key on the bottom row, so its Dvorak row 1 stays Apple's rather than have two keys
-    /// that type the same character, while the semicolon still joins the space bar.
+    /// Settings › Labs › Dvorak punctuation keys (#3405): on the joined keyboard, web search, URL
+    /// and email fields keep row 1's `,` and `.` (never moving `.` beside space), while URL keeps
+    /// `/` and email keeps `@` beside space; on the split Duo, non-text fields keep their
+    /// field-specific punctuation beside space.
     func testDvorakPunctuationKeepsFieldsOwnPeriodKey() throws {
         engine.width = 402
         engine.letterLayout = .dvorak
         engine.dvorakPunctuation = true
         for keyboardType in [UIKeyboardType.URL, .emailAddress, .webSearch] {
+            while !target.text.isEmpty { target.deleteBackward() }
             target.keyboardType = keyboardType
             engine.configureForField()
             XCTAssertNotEqual(engine.layout.field, .text, "\(keyboardType.rawValue)")
-            XCTAssertEqual(engine.layout.keys.filter { $0.kind == .character(".") }.count, 1, "the field's own . only")
-            XCTAssertNil(engine.layout.key(.character(",")), "row 1 stays Apple's")
-            XCTAssertEqual(engine.layout.key(.character("."))?.row, 3)
+            XCTAssertEqual(engine.layout.keys.filter { $0.kind == .character(".") }.count, 1, "one period key only")
+            XCTAssertEqual(engine.layout.key(.character(","))?.row, 0, "joined row 1 keeps comma")
+            XCTAssertEqual(engine.layout.key(.character("."))?.row, 0, "joined row 1 keeps period")
+            XCTAssertEqual(engine.layout.key(.character("."))?.shifted, ">")
             XCTAssertEqual(engine.layout.key(.character(";"))?.shifted, ":")
+            XCTAssertEqual(engine.layout.key(.character(";"))?.row, 3)
+            if keyboardType == .URL {
+                XCTAssertEqual(engine.layout.key(.character("/"))?.row, 3)
+                tap(.character("a"))
+                tap(.character("."))
+                tap(.character("/"))
+                XCTAssertEqual(target.text, "a./")
+            } else if keyboardType == .emailAddress {
+                XCTAssertEqual(engine.layout.key(.character("@"))?.row, 3)
+                tap(.character("a"))
+                tap(.character("@"))
+                tap(.character("."))
+                XCTAssertEqual(target.text, "a@.")
+            } else {
+                XCTAssertNil(engine.layout.key(.character("/")))
+                XCTAssertNil(engine.layout.key(.character("@")))
+                tap(.character("a"))
+                tap(.character("."))
+                XCTAssertEqual(target.text, "a.")
+            }
+        }
+
+        // Split Duo keeps field-specific punctuation beside the right space bar.
+        engine.posture = .unfoldedWide
+        engine.windowInset = 75
+        engine.width = 801
+        for keyboardType in [UIKeyboardType.URL, .emailAddress, .webSearch] {
+            target.keyboardType = keyboardType
+            engine.configureForField()
+            XCTAssertTrue(engine.layout.isSplit)
+            XCTAssertEqual(engine.layout.keys.filter { $0.kind == .character(".") }.count, 1)
+            XCTAssertNil(engine.layout.key(.character(",")), "split non-text keeps Apple's row 1")
+            XCTAssertEqual(engine.layout.key(.character("."))?.row, 3)
             XCTAssertEqual(engine.layout.key(.character(";"))?.row, 3)
         }
     }
@@ -694,6 +730,41 @@ final class FullKeyboardEngineTests: XCTestCase {
         XCTAssertEqual(engine.activeAccentMenu?.selectedOption, "1")
         up(9, .character("1"))
         XCTAssertEqual(target.text, "óèábÁaé1")
+    }
+
+
+    /// Settings › Labs › Punctuation on the period key: the letters page's held period offers
+    /// `?` and `!` beside `…`, opening on the period itself so letting go types it, and the 123
+    /// page's period keeps its own two. Off, it holds `.` and `…` as before.
+    func testHeldPeriodOffersQuestionAndExclamationWithTheLab() throws {
+        engine.commaPeriodKeys = true
+        XCTAssertFalse(engine.periodPunctuation, "off by default")
+
+        down(1, .character("."))
+        XCTAssertTrue(engine.openAccentMenuIfEligible(forTouch: 1))
+        XCTAssertEqual(Set(engine.activeAccentMenu?.options ?? []), [".", "…"])
+        up(1, .character("."))
+        XCTAssertEqual(target.text, ".")
+
+        engine.periodPunctuation = true
+        down(2, .character("."))
+        XCTAssertTrue(engine.openAccentMenuIfEligible(forTouch: 2))
+        let menu = try XCTUnwrap(engine.activeAccentMenu)
+        XCTAssertEqual(Set(menu.options), [".", "…", "!", "?"])
+        XCTAssertEqual(menu.selectedOption, ".", "the period stays under the finger")
+        let cell = menu.cellFrames[try XCTUnwrap(menu.options.firstIndex(of: "?"))]
+        engine.touchMoved(id: 2, to: CGPoint(x: cell.midX, y: cell.midY))
+        engine.touchEnded(id: 2, at: CGPoint(x: cell.midX, y: cell.midY))
+        XCTAssertNil(engine.activeAccentMenu)
+        XCTAssertEqual(target.text, ".?")
+
+        // The 123 page's period keeps Apple's list, as Android's symbol pages do.
+        tap(.layerSwitch(.numbers))
+        down(3, .character("."))
+        XCTAssertTrue(engine.openAccentMenuIfEligible(forTouch: 3))
+        XCTAssertEqual(Set(engine.activeAccentMenu?.options ?? []), [".", "…"])
+        up(3, .character("."))
+        XCTAssertEqual(target.text, ".?.")
     }
 
     /// A thumb that lands low on n and slides straight down onto the space bar types a space,

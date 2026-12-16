@@ -1,0 +1,11 @@
+<resources>
+    <string name="push_to_talk_delay">Push-to-talk delay</string>
+    <string name="push_to_talk_delay_detail">How long to hold the Hex logo before recording starts. A shorter tap starts hands-free dictation.</string>
+    <string name="paste_copied_images">Paste copied images</string>
+    <string name="paste_copied_images_detail">Show image previews even when Keyboard tools is off. With Clipboard history on, keep copied images on this phone for later.</string>
+    <string name="clipboard_history_size">History size</string>
+    <string name="clipboard_history_size_detail">Maximum unpinned texts: 20, 50 or 100. Reducing this removes the least recently copied or pasted texts. Pinned texts stay first.</string>
+    <string name="keyboard_paste_image">Paste copied image</string>
+    <string name="keyboard_paste_image_failed">Couldn’t paste the image</string>
+    <string name="keyboard_clipboard_image">Copied image</string>
+</resources>

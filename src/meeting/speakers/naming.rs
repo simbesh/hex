@@ -9,9 +9,9 @@
 //! It runs at two moments. While a meeting records, [`LiveNames`] names
 //! each in-call transcript as it is written, and hands the speaker table to
 //! the recorder, which owns the manifest. When the recording is over,
-//! [`name_transcript`] names the final transcript. Both work the whole
-//! meeting out again from the evidence every time, so what a line was
-//! called a moment ago is never an input, and both keep the ids the meeting
+//! [`name_transcript_timed`] uses the same audio features but recomputes
+//! assignments from the final evidence. What a line was called a moment
+//! ago is never an input, and both keep the ids the meeting
 //! has already given ([`Named::keeping_ids`]), so a reader that catches the
 //! table and the lines between their two writes sees `Them`, never the
 //! wrong name.
@@ -219,73 +219,21 @@ enum CalibrationMode<'a> {
     FinalizeCarryover,
 }
 
-const MAX_LIVE_CARRYOVERS: usize = 16;
-const LIVE_CARRYOVER_TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
-
-#[derive(Clone, Default)]
-struct LiveCarryover {
-    hysteresis: Option<CalibrationHysteresis>,
-    voice_bank: Option<CarriedVoiceBank>,
+/// Moves with the transcript from the rolling worker to its one final pass.
+/// Dropping the recording (including discard and failed finalization) drops
+/// the cached audio features with it.
+#[derive(Default)]
+pub(in crate::meeting) struct LiveCarryover {
+    directory: Option<std::path::PathBuf>,
+    calibrated: bool,
+    voice_cache: SessionVoiceCache,
+    voice_history: Option<super::diarize::VoiceSpanHistory>,
 }
 
-struct SavedLiveCarryover {
-    directory: std::path::PathBuf,
-    updated_at: std::time::Instant,
-    carryover: LiveCarryover,
-}
-
-fn live_carryover_slot() -> &'static Mutex<Vec<SavedLiveCarryover>> {
-    static SLOT: std::sync::OnceLock<Mutex<Vec<SavedLiveCarryover>>> = std::sync::OnceLock::new();
-    SLOT.get_or_init(|| Mutex::new(Vec::new()))
-}
-
-fn store_live_carryover(directory: &Path, carryover: LiveCarryover) {
-    let now = std::time::Instant::now();
-    let mut guard = live_carryover_slot()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    guard.retain(|item| {
-        item.directory != directory
-            && now.saturating_duration_since(item.updated_at) <= LIVE_CARRYOVER_TTL
-    });
-    if carryover.hysteresis.is_none() && carryover.voice_bank.is_none() {
-        return;
+pub(in crate::meeting) fn kick_diarization_model_if_enabled() {
+    if crate::labs::speaker_diarization() {
+        let _ = model::installed_or_kick_background();
     }
-    if guard.len() >= MAX_LIVE_CARRYOVERS {
-        guard.remove(0);
-    }
-    guard.push(SavedLiveCarryover {
-        directory: directory.to_path_buf(),
-        updated_at: now,
-        carryover,
-    });
-}
-
-pub(in crate::meeting) struct CarryoverScope(pub std::path::PathBuf);
-impl Drop for CarryoverScope {
-    fn drop(&mut self) {
-        clear_live_carryover(&self.0);
-    }
-}
-
-fn clear_live_carryover(directory: &Path) {
-    let mut guard = live_carryover_slot()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    guard.retain(|item| item.directory != directory);
-}
-
-fn take_live_carryover(directory: &Path) -> LiveCarryover {
-    let now = std::time::Instant::now();
-    let mut guard = live_carryover_slot()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    guard.retain(|item| now.saturating_duration_since(item.updated_at) <= LIVE_CARRYOVER_TTL);
-    guard
-        .iter()
-        .position(|item| item.directory == directory)
-        .map(|idx| guard.remove(idx).carryover)
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -407,8 +355,33 @@ fn named(
     )
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn named_timed(
+    directory: &Path,
+    entries: Vec<TranscriptEntry>,
+    entry_words: &[Vec<WordTiming>],
+    known: &mut Speakers,
+    voice_cache: &mut SessionVoiceCache,
+    mode: CalibrationMode<'_>,
+    lab_on: bool,
+    model_override: Option<&Path>,
+) -> (Named, Option<Summary>) {
+    let (named, summary, _) = named_timed_with_holds(
+        directory,
+        entries,
+        entry_words,
+        known,
+        voice_cache,
+        mode,
+        lab_on,
+        model_override,
+    );
+    (named, summary)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn named_timed_with_holds(
     directory: &Path,
     entries: Vec<TranscriptEntry>,
     entry_words: &[Vec<WordTiming>],
@@ -417,7 +390,11 @@ fn named_timed(
     mut mode: CalibrationMode<'_>,
     lab_on: bool,
     model_override: Option<&Path>,
-) -> (Named, Option<Summary>) {
+) -> (
+    Named,
+    Option<Summary>,
+    Vec<super::diarize::seeds::SoloFloorHold>,
+) {
     let evidence = if lab_on {
         evidence::read(directory).unwrap_or_else(|error| {
             tracing::warn!(%error, "could not read what the speaker reader saw");
@@ -430,8 +407,14 @@ fn named_timed(
         if let CalibrationMode::Live(ref mut hysteresis) = mode {
             hysteresis.reset();
         }
-        let speakers = Speakers::default();
-        return (Named { speakers, entries }, None);
+        return (
+            Named {
+                speakers: Speakers::default(),
+                entries,
+            },
+            None,
+            Vec::new(),
+        );
     }
     let mut prepared = PreparedEvidence::from_slice(&evidence);
     let auto_model = (model_override.is_none() && prepared.roster.only_remote().is_none())
@@ -449,7 +432,8 @@ fn named_timed(
         voice_cache,
         mode,
     );
-    (named.keeping_ids(known), Some(summary))
+    let holds = super::diarize::solo_floor_holds(&mut prepared, summary.calibration);
+    (named.keeping_ids(known), Some(summary), holds)
 }
 
 /// Names a meeting's final transcript and sets the manifest's speaker
@@ -459,14 +443,17 @@ pub(in crate::meeting) fn name_transcript_timed(
     manifest: &mut MeetingManifest,
     entries: Vec<TranscriptEntry>,
     entry_words: &[Vec<WordTiming>],
+    live: Option<LiveCarryover>,
 ) -> Vec<TranscriptEntry> {
-    name_transcript_timed_inner(
+    name_transcript_with(
         directory,
         manifest,
         entries,
         entry_words,
         crate::app_settings::meeting_speaker_names(),
+        crate::labs::speaker_diarization(),
         None,
+        live,
     )
 }
 
@@ -477,7 +464,7 @@ fn name_transcript_when(
     entries: Vec<TranscriptEntry>,
     lab_on: bool,
 ) -> Vec<TranscriptEntry> {
-    name_transcript_timed_inner(directory, manifest, entries, &[], lab_on, None)
+    name_transcript_with(directory, manifest, entries, &[], lab_on, false, None, None)
 }
 
 #[cfg(test)]
@@ -487,37 +474,42 @@ fn name_transcript_timed_with_model(
     entries: Vec<TranscriptEntry>,
     entry_words: &[Vec<WordTiming>],
     model_override: Option<&Path>,
+    live: Option<LiveCarryover>,
 ) -> Vec<TranscriptEntry> {
-    name_transcript_timed_inner(
+    name_transcript_with(
         directory,
         manifest,
         entries,
         entry_words,
         true,
+        false,
         model_override,
+        live,
     )
 }
 
-fn name_transcript_timed_inner(
+#[allow(clippy::too_many_arguments)]
+pub(super) fn name_transcript_with(
     directory: &Path,
     manifest: &mut MeetingManifest,
     entries: Vec<TranscriptEntry>,
     entry_words: &[Vec<WordTiming>],
     lab_on: bool,
+    diarize_on: bool,
     model_override: Option<&Path>,
+    live: Option<LiveCarryover>,
 ) -> Vec<TranscriptEntry> {
-    let carryover = take_live_carryover(directory);
-    // The table the recording saved: the ids its lines already carry.
+    let live = live
+        .filter(|state| state.directory.as_deref() == Some(directory))
+        .unwrap_or_default();
     let mut known = manifest.speakers.clone();
-    let mut voice_cache = SessionVoiceCache::default();
-    if lab_on && let Some(bank) = carryover.voice_bank {
-        voice_cache.seed_carryover_bank(directory, bank);
-    }
-    let mode = match carryover.hysteresis.filter(|_| lab_on) {
-        Some(_) => CalibrationMode::FinalizeCarryover,
-        None => CalibrationMode::Stateless,
+    let mut voice_cache = live.voice_cache;
+    let mode = if lab_on && live.calibrated {
+        CalibrationMode::FinalizeCarryover
+    } else {
+        CalibrationMode::Stateless
     };
-    let (named, summary) = named_timed(
+    let (named, summary, holds) = named_timed_with_holds(
         directory,
         entries,
         entry_words,
@@ -530,8 +522,26 @@ fn name_transcript_timed_inner(
     if let Some(summary) = summary {
         summary.log(&manifest.id, "final");
     }
-    manifest.speakers = named.speakers;
-    named.entries
+    if !named.speakers.is_empty() || !diarize_on {
+        manifest.speakers = named.speakers;
+        return named.entries;
+    }
+    let (diarized, ran) = super::diarize::diarize_final(
+        directory,
+        &manifest.id,
+        named.entries,
+        entry_words,
+        &holds,
+        &mut known,
+        &mut voice_cache,
+        live.voice_history,
+        model_override,
+    );
+    if ran {
+        manifest.diarizer_version = Some(super::diarize::DIARIZER_VERSION);
+    }
+    manifest.speakers = diarized.speakers;
+    diarized.entries
 }
 
 /// The speaker table of a recording under way, on its way from the
@@ -559,24 +569,16 @@ impl LiveTable {
 #[derive(Default)]
 pub struct LiveNames {
     table: LiveTable,
-    /// Everyone this recording has given an id, on a line now or not.
     known: Speakers,
-    /// The table last handed to the recorder.
     handed: Speakers,
-    /// What the call had shown of its speaking mark, last time.
     calibration: Option<Calibration>,
-    /// Settled-turn hysteresis preventing live microphone lag wipeouts.
     hysteresis: CalibrationHysteresis,
-    /// Directory of the active recording, resetting hysteresis on change.
     directory: Option<std::path::PathBuf>,
-    /// Incremental byte-offset reader for `speakers.ndjson`.
     evidence_reader: EvidenceReader,
-    /// Incremental floor/roster/overlap index over `evidence_reader`.
     prepared: PreparedEvidence,
-    /// Ephemeral in-RAM clip embeddings for this recording only.
     voice_cache: SessionVoiceCache,
-    /// Last non-unhealthy voicebank snapshot carried across to finalize.
     last_healthy_bank: Option<CarriedVoiceBank>,
+    live_diarizer: super::diarize::LiveDiarizer,
 }
 
 impl LiveNames {
@@ -587,24 +589,32 @@ impl LiveNames {
         }
     }
 
+    pub(in crate::meeting) fn finish(self) -> LiveCarryover {
+        LiveCarryover {
+            directory: self.directory,
+            calibrated: self.hysteresis.is_healthy(),
+            voice_cache: self.voice_cache.into_final(self.last_healthy_bank),
+            voice_history: self.live_diarizer.into_history(),
+        }
+    }
+
     pub(in crate::meeting) fn has_pending_changes(&self, directory: &Path) -> bool {
         crate::app_settings::meeting_speaker_names()
             && self.evidence_reader.has_pending_changes(directory)
     }
 
-    /// Names `entries`, the whole transcript so far, from what the reader
-    /// has saved in `directory` so far.
     pub(in crate::meeting) fn name_timed(
         &mut self,
         directory: &Path,
         entries: Vec<TranscriptEntry>,
         entry_words: &[Vec<WordTiming>],
     ) -> Vec<TranscriptEntry> {
-        self.name_timed_with(
+        self.name_timed_full(
             directory,
             entries,
             entry_words,
             crate::app_settings::meeting_speaker_names(),
+            crate::labs::speaker_diarization(),
             None,
         )
     }
@@ -616,7 +626,7 @@ impl LiveNames {
         entries: Vec<TranscriptEntry>,
         lab_on: bool,
     ) -> Vec<TranscriptEntry> {
-        self.name_timed_with(directory, entries, &[], lab_on, None)
+        self.name_timed_full(directory, entries, &[], lab_on, false, None)
     }
 
     #[cfg(test)]
@@ -627,31 +637,53 @@ impl LiveNames {
         entry_words: &[Vec<WordTiming>],
         model_override: Option<&Path>,
     ) -> Vec<TranscriptEntry> {
-        self.name_timed_with(directory, entries, entry_words, true, model_override)
+        self.name_timed_full(directory, entries, entry_words, true, false, model_override)
     }
 
-    fn name_timed_with(
+    #[cfg(test)]
+    pub(super) fn name_diarized_with_model(
         &mut self,
         directory: &Path,
         entries: Vec<TranscriptEntry>,
         entry_words: &[Vec<WordTiming>],
         lab_on: bool,
+        diarize_on: bool,
+        model_override: Option<&Path>,
+    ) -> Vec<TranscriptEntry> {
+        self.name_timed_full(
+            directory,
+            entries,
+            entry_words,
+            lab_on,
+            diarize_on,
+            model_override,
+        )
+    }
+
+    fn reset_state(&mut self) {
+        self.hysteresis.reset();
+        self.evidence_reader.reset();
+        self.prepared.reset();
+        self.voice_cache = SessionVoiceCache::default();
+        self.last_healthy_bank = None;
+        self.live_diarizer.reset();
+    }
+
+    fn name_timed_full(
+        &mut self,
+        directory: &Path,
+        entries: Vec<TranscriptEntry>,
+        entry_words: &[Vec<WordTiming>],
+        lab_on: bool,
+        diarize_on: bool,
         model_override: Option<&Path>,
     ) -> Vec<TranscriptEntry> {
         if self.directory.as_deref() != Some(directory) {
-            self.hysteresis.reset();
-            self.evidence_reader.reset();
-            self.prepared.reset();
-            self.last_healthy_bank = None;
+            self.reset_state();
             self.directory = Some(directory.to_path_buf());
         }
-        let (named, summary) = if !lab_on {
-            self.voice_cache = SessionVoiceCache::default();
-            self.hysteresis.reset();
-            self.evidence_reader.reset();
-            self.prepared.reset();
-            self.last_healthy_bank = None;
-            clear_live_carryover(directory);
+        let (named, summary) = if !lab_on && !diarize_on {
+            self.reset_state();
             (
                 Named {
                     speakers: Speakers::default(),
@@ -660,33 +692,33 @@ impl LiveNames {
                 None,
             )
         } else {
-            let update = match self.evidence_reader.refresh(directory) {
-                Ok(update) => update,
-                Err(error) => {
-                    tracing::warn!(%error, "could not read what the speaker reader saw");
-                    self.evidence_reader.reset();
-                    EvidenceUpdate::Reset
+            let has_evidence = if lab_on {
+                let update = match self.evidence_reader.refresh(directory) {
+                    Ok(update) => update,
+                    Err(error) => {
+                        tracing::warn!(%error, "could not read what the speaker reader saw");
+                        self.evidence_reader.reset();
+                        EvidenceUpdate::Reset
+                    }
+                };
+                if update == EvidenceUpdate::Reset {
+                    self.voice_cache.invalidate_evidence();
+                    self.last_healthy_bank = None;
                 }
-            };
-            if update == EvidenceUpdate::Reset {
-                self.voice_cache.invalidate_evidence();
-                self.last_healthy_bank = None;
-                clear_live_carryover(directory);
-            }
-            if self.evidence_reader.as_slice().is_empty() {
-                self.prepared.reset();
-                self.hysteresis.reset();
-                self.last_healthy_bank = None;
-                clear_live_carryover(directory);
-                (
-                    Named {
-                        speakers: Speakers::default(),
-                        entries,
-                    },
-                    None,
-                )
+                let non_empty = !self.evidence_reader.as_slice().is_empty();
+                if non_empty {
+                    self.prepared.sync(self.evidence_reader.as_slice(), update);
+                } else {
+                    self.prepared.reset();
+                    self.hysteresis.reset();
+                    self.last_healthy_bank = None;
+                }
+                non_empty
             } else {
-                self.prepared.sync(self.evidence_reader.as_slice(), update);
+                false
+            };
+
+            if has_evidence {
                 let auto_model = (model_override.is_none()
                     && self.prepared.roster.only_remote().is_none())
                 .then(model::installed_or_kick_background)
@@ -708,18 +740,47 @@ impl LiveNames {
                 {
                     self.last_healthy_bank = Some(bank);
                 }
-                store_live_carryover(
+                if !named.speakers.is_empty() || !diarize_on {
+                    self.live_diarizer.reset();
+                    (named.keeping_ids(&mut self.known), Some(summary))
+                } else {
+                    let holds =
+                        super::diarize::solo_floor_holds(&mut self.prepared, summary.calibration);
+                    let diarized = self.live_diarizer.diarize_live(
+                        directory,
+                        named.entries,
+                        entry_words,
+                        &holds,
+                        &mut self.known,
+                        &mut self.voice_cache,
+                        model_override,
+                    );
+                    (diarized, Some(summary))
+                }
+            } else if diarize_on {
+                self.hysteresis.reset();
+                self.last_healthy_bank = None;
+                let diarized = self.live_diarizer.diarize_live(
                     directory,
-                    LiveCarryover {
-                        hysteresis: self.hysteresis.is_healthy().then_some(self.hysteresis),
-                        voice_bank: self.last_healthy_bank.clone(),
-                    },
+                    entries,
+                    entry_words,
+                    &[],
+                    &mut self.known,
+                    &mut self.voice_cache,
+                    model_override,
                 );
-                (named.keeping_ids(&mut self.known), Some(summary))
+                (diarized, None)
+            } else {
+                self.live_diarizer.reset();
+                (
+                    Named {
+                        speakers: Speakers::default(),
+                        entries,
+                    },
+                    None,
+                )
             }
         };
-        // Once for each change in how the call is judged, not at every
-        // transcript.
         if let Some(summary) = summary
             && self.calibration.map(|last| discriminant(&last))
                 != Some(discriminant(&summary.calibration))

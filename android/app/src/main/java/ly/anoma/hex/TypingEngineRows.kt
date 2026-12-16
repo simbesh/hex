@@ -23,7 +23,7 @@ internal fun TypingEngineRows(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
     val app = context.applicationContext
     val resources = context.resources
-    val selected = remember(revision) { typing.gboardTyping }
+    val selected = remember(revision) { typing.fork.gboardTyping }
     var available by remember { mutableStateOf(GboardModelFile.available(GboardService.directory(app))) }
     var choosing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -85,11 +85,11 @@ internal fun TypingEngineRows(typing: TypingPreferences, revision: Int) {
             text = {
                 Column {
                     Entry(stringResource(R.string.prediction_hex), value = if (!selected) "✓" else "",
-                        action = { typing.gboardTyping = false; choosing = false })
+                        action = { typing.fork.gboardTyping = false; choosing = false })
                     Entry(stringResource(R.string.prediction_gboard),
                         if (available) stringResource(R.string.prediction_model_detail) else stringResource(R.string.prediction_import_detail),
                         value = if (selected) "✓" else "",
-                        action = { if (available && supportedAbi) { typing.gboardTyping = true; choosing = false } })
+                        action = { if (available && supportedAbi) { typing.fork.gboardTyping = true; choosing = false } })
                 }
             },
             confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.learn_fixes_cancel)) } })

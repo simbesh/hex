@@ -1,23 +1,23 @@
 //! The Annotate pane (macOS, Linux, and Windows): Scrawl's captures inside
-//! Hex. The opt-in with Screen Recording while it's missing and the capture
-//! shortcut, collapsed How it works, what happens after an annotation (how
-//! long it's kept and its folder), optional Agents setup, and an Advanced fold
-//! for the transcriber, demos, and the replay Lab. Scrawl's own app keeps the
-//! shortcut while it runs until "Use Hex for annotations" asks it to quit.
+//! The shortcut and recording permissions, what happens after an annotation,
+//! optional agent setup, recording options, and a fold with the walkthrough.
+//! Scrawl keeps its own shortcut until "Use Hex for annotations" asks it to quit.
 
 #[cfg(not(target_os = "macos"))]
 pub(super) mod folder;
 pub(super) mod routing_rules;
+mod setup;
 
+use crate::rune_ui::lists::row_button;
 use rune::{El, Tx, col, row, text};
 use scrawl_capture::retention::{Policy, Preset};
 
 use super::controls::{
-    ButtonKind, CardRow, Choice, METRICS, Paint, button, card, folder_label, folding, icon_row,
-    icon_toggle_row, nested, note, page, section, section_with, segmented, segmented_tx, select,
-    setting_row, step_row,
+    ButtonKind, CardRow, Choice, Paint, card, folder_label, folding, icon_row, icon_toggle_row,
+    nested, note, page, section, section_with, segmented, segmented_tx, select, setting_row,
+    step_row,
 };
-use super::general::{advanced_open, advanced_toggle, disclosure_link, keys_button};
+use super::general::keys_button;
 use super::icons::{CLOCK, FOLDER, KEYBOARD, WAVE};
 use super::lists::permission_control;
 use super::platform::{PlatformRequest, ScrawlRequest, ScrawlView};
@@ -35,7 +35,7 @@ fn description(ui: &Ui, enabled: bool) -> String {
     if enabled && ui.records_shortcuts() {
         let separator = if cfg!(target_os = "macos") { "" } else { "+" };
         tr_fill(
-            "Tap {}, talk and draw; tap again and it's copied",
+            "Tap {}, talk and draw. Tap again and it's copied.",
             &ui.settings.capture.hotkey.keycaps().join(separator),
         )
     } else {
@@ -58,7 +58,7 @@ fn set_enabled(settings: &mut AppSettings, enabled: bool) -> Result<(), &'static
             &candidate.capture.hotkey,
         ) {
             return Err(tr(
-                "The capture shortcut is already in use. Change it below before turning captures on.",
+                "This shortcut is already in use. Choose another to turn on Annotate.",
             ));
         }
     }
@@ -117,19 +117,27 @@ fn retention_description(policy: Policy) -> Option<String> {
     }
 }
 
-/// The steps in order, each with its keys where it has any: one key taps
-/// to start and stop and is held to draw; the capsule's pen draws without
-/// it; Esc stops drawing.
-fn how_it_works_steps(ui: &Ui, p: Paint) -> Vec<El> {
-    let shortcut = ui.settings.capture.hotkey.keycaps();
-    let keys = |key: &str, parts: &[String]| Some(super::controls::keycaps(p, key, parts));
+/// The steps in order: one shortcut taps to start and stop and is held to
+/// draw. The Shortcut row above them shows its keys. `brief` keeps each
+/// step to what fits one line of the setup screen's narrow card.
+fn how_it_works_steps(p: Paint, brief: bool) -> Vec<El> {
     // Wayland tells Hex nothing of Shift outside its own windows.
-    let draw_how = if cfg!(not(target_os = "linux")) {
+    let draw_how = if cfg!(not(target_os = "linux")) && !brief {
         tr(
-            "While it records, hold the shortcut and move the pointer; no click needed. Shift draws too",
+            "While it records, hold the shortcut and move the pointer. No click needed. Shift draws too.",
         )
     } else {
-        tr("While it records, hold the shortcut and move the pointer; no click needed")
+        tr("While it records, hold the shortcut and move the pointer. No click needed.")
+    };
+    let copied = tr("Tap the shortcut again: the annotation is copied, ready to paste");
+    let stop_how = if brief {
+        format!("{copied}.")
+    } else {
+        // What stopping does, then what to do with it.
+        format!(
+            "{copied}. {}.",
+            tr("Paste it anywhere, or click Send to… on the capsule to pick a session"),
+        )
     };
     vec![
         step_row(
@@ -137,74 +145,30 @@ fn how_it_works_steps(ui: &Ui, p: Paint) -> Vec<El> {
             "how-start",
             1,
             tr("Start"),
-            keys("how-start-keys", &shortcut),
-            tr("Tap the shortcut to start recording; talk as you go"),
-        ),
-        step_row(
-            p,
-            "how-draw",
-            2,
-            tr("Draw"),
-            keys("how-draw-keys", &shortcut),
-            draw_how,
-        ),
-        step_row(
-            p,
-            "how-pen",
-            3,
-            tr("Pen"),
-            keys("how-pen-keys", &["Esc".to_string()]),
-            tr(
-                "Or click the pen on the bar, then drag to draw; click it again or press Esc to stop",
-            ),
-        ),
-        step_row(
-            p,
-            "how-stop",
-            4,
-            tr("Stop"),
-            keys("how-stop-keys", &shortcut),
-            tr("Tap the shortcut again: the annotation is copied, ready to paste"),
-        ),
-        step_row(
-            p,
-            "how-send",
-            5,
-            tr("Send"),
+            Some(tr("Tap the shortcut to start recording. Talk as you go.")),
             None,
-            tr("Paste it anywhere, or click Send to… on the capsule to pick a session"),
         ),
+        step_row(p, "how-draw", 2, tr("Draw"), Some(draw_how), None),
+        step_row(p, "how-stop", 3, tr("Stop"), Some(&stop_how), None),
     ]
 }
 
-/// A fold's link, and under it, while open, its card.
-fn fold(p: Paint, key: &str, link: El, rows: Option<Vec<El>>) -> El {
+/// Setup teaches the gesture. Leave the same walkthrough in reach once set up.
+fn how_it_works(ui: &Ui, p: Paint) -> El {
+    let pane = Pane::Annotate;
     col()
-        .key(key)
-        .gap(METRICS.label_gap)
-        .child(link)
-        .children(rows.map(|rows| card(p, "card", rows)))
-}
-
-/// How it works, closed until its link is pressed.
-fn how_it_works(ui: &Ui, p: Paint, view: &ScrawlView) -> El {
-    let link = disclosure_link(
-        p,
-        "how-toggle",
-        tr("How it works"),
-        view.how_it_works,
-        |ui: &mut Ui| {
-            if let Some(view) = ui.platform.scrawl.as_mut() {
-                view.how_it_works = !view.how_it_works;
-            }
-        },
-    );
-    fold(
-        p,
-        "how",
-        link,
-        view.how_it_works.then(|| how_it_works_steps(ui, p)),
-    )
+        .key("how")
+        .gap(super::METRICS.label_gap)
+        .child(super::general::disclosure_toggle(
+            ui,
+            p,
+            pane,
+            tr("How it works"),
+        ))
+        .children(
+            super::general::advanced_open(ui, pane)
+                .then(|| card(p, "steps", how_it_works_steps(p, false))),
+        )
 }
 
 fn scrawl_request(ui: &mut Ui, request: ScrawlRequest) {
@@ -236,7 +200,7 @@ fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
             "scrawl-running-row",
             tr("Scrawl is running"),
             Some(description),
-            button(
+            row_button(
                 p,
                 "use-hex-for-captures",
                 tr("Use Hex for annotations"),
@@ -333,7 +297,7 @@ fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlView) -> Option<El> {
             "screen-recording",
             tr("Screen Recording"),
             Some(tr("Turns on when Hex restarts")),
-            button(
+            row_button(
                 p,
                 "screen-recording-restart",
                 tr("Restart Hex"),
@@ -430,17 +394,19 @@ fn after_rows(ui: &Ui, p: Paint, view: &ScrawlView, layer: &mut Vec<El>) -> Vec<
                 .key("controls")
                 .gap(8.0)
                 .center_y()
-                .child(button(
+                .child(super::list_detail::quiet_action(
                     p,
                     "reveal-capture-folder",
+                    &rune_theme_opencode::icons::OUTLINE_ARROW_UP_RIGHT,
+                    None,
                     tr("Reveal"),
-                    ButtonKind::Secondary,
+                    None,
                     |ui: &mut Ui, _| scrawl_request(ui, ScrawlRequest::RevealFolder),
                 ))
-                .child(button(
+                .child(row_button(
                     p,
                     "choose-capture-folder",
-                    tr("Change…"),
+                    tr("Change"),
                     ButtonKind::Secondary,
                     |ui: &mut Ui, _| choose_folder(ui),
                 )),
@@ -477,14 +443,13 @@ fn more_rows(ui: &Ui, p: Paint) -> Vec<El> {
                 },
             ));
         }
-        use super::lists::{Tone, tone_tag};
         rows.push(super::controls::icon_row_tagged(
             p,
             "capture-replay-shortcut",
             &super::icons::REFRESH,
             tr("Replay last 15 s"),
-            Some(tone_tag(p, "lab", tr("Lab"), Tone::Accent)),
-            Some(tr("Press to save; hold to narrate")),
+            Some(super::lists::lab_tag(p)),
+            Some(tr("Press to save. Hold to narrate.")),
             control,
         ));
     }
@@ -524,7 +489,9 @@ fn transcriber_row(ui: &Ui, p: Paint) -> El {
         segmented(
             p,
             "capture-transcriber-choice",
-            &["Parakeet", "Apple"],
+            // The first choice runs whichever speech model General selects,
+            // so it is named for that, not for one model.
+            &[tr("Dictation model"), "Apple"],
             selected,
             |ui: &mut Ui, index| {
                 let transcriber = CaptureTranscriber::ALL[index];
@@ -637,12 +604,19 @@ impl Agents {
         }
     }
 
-    /// A scene's rows: one ready to install, one outdated, one current, one
+    /// A scene's rows: one current, one ready to install, one outdated, one
     /// not found, and the link already installed.
     pub(super) fn fixture() -> Self {
         let home = std::path::PathBuf::from("/Users/you");
         Self {
             statuses: vec![
+                AgentStatus {
+                    agent: Agent::OpenCode,
+                    found: true,
+                    skill: SkillState::Current,
+                    path: home.join(".config/opencode/skills/hex-annotate/SKILL.md"),
+                    linked: false,
+                },
                 AgentStatus {
                     agent: Agent::ClaudeCode,
                     found: true,
@@ -658,13 +632,6 @@ impl Agents {
                     linked: false,
                 },
                 AgentStatus {
-                    agent: Agent::OpenCode,
-                    found: true,
-                    skill: SkillState::Current,
-                    path: home.join(".config/opencode/skills/hex-annotate/SKILL.md"),
-                    linked: false,
-                },
-                AgentStatus {
                     agent: Agent::Pi,
                     found: false,
                     skill: SkillState::Missing,
@@ -672,7 +639,7 @@ impl Agents {
                     linked: false,
                 },
             ],
-            selected: vec![true, true, false, false],
+            selected: vec![false, true, true, false],
             cli: Some(agent_install::cli::Status {
                 state: agent_install::cli::State::Installed,
                 path: std::path::PathBuf::from("/opt/homebrew/bin/hex"),
@@ -730,7 +697,7 @@ fn agent_command_row(p: Paint) -> El {
                 .color(p.muted())
                 .a11y_hidden(),
         )
-        .child(button(
+        .child(row_button(
             p,
             "agents-skill-copy",
             tr("Copy"),
@@ -765,7 +732,7 @@ fn cli_rows(ui: &Ui, p: Paint) -> Vec<El> {
         Some(_) | None => (tr("Not installed").to_string(), true),
     };
     let control = if installable {
-        button(
+        row_button(
             p,
             "agents-cli-install",
             tr("Install"),
@@ -862,6 +829,12 @@ pub(super) fn has_list(ui: &Ui) -> bool {
     ui.settings.capture.enabled || ui.settings.labs.screenshots
 }
 
+/// Whether the pane shows its setup screen, which names itself: no pane
+/// header sits above it. A managed Annotate shows its locked row instead.
+pub(super) fn setup_shown(ui: &Ui) -> bool {
+    !has_list(ui) && !crate::policy::Policy::current().locks(crate::policy::Lock::Annotate)
+}
+
 /// Polls the Annotations/Captures list only while its tab is visible.
 pub(super) fn poll_list(ui: &mut Ui) -> bool {
     let visible = ui.pane == Pane::Annotate
@@ -882,6 +855,37 @@ pub(super) fn view_switch(ui: &Ui, p: Paint) -> Option<El> {
     if !has_list(ui) {
         return None;
     }
+    #[cfg(target_os = "macos")]
+    if Pane::Screenshots.shown(ui) {
+        let selected = match (ui.pane, ui.captures.view) {
+            (Pane::Screenshots, _) => 1,
+            (_, View::Annotations) => 0,
+            (_, View::Settings) => 2,
+        };
+        return Some(segmented_tx(
+            p,
+            "capture-view",
+            &[tr("History"), tr("Screenshots"), tr("Annotate")],
+            selected,
+            |ui, index, tx| {
+                if index == 1 {
+                    ui.select_pane(Pane::Screenshots, tx);
+                } else {
+                    let view = if index == 0 {
+                        View::Annotations
+                    } else {
+                        View::Settings
+                    };
+                    if ui.pane == Pane::Screenshots {
+                        ui.select_pane(Pane::Annotate, tx);
+                        ui.captures.view = view;
+                    } else {
+                        select_view(ui, view, tx);
+                    }
+                }
+            },
+        ));
+    }
     let list_label = if ui.settings.labs.screenshots {
         tr("Captures")
     } else {
@@ -898,20 +902,42 @@ pub(super) fn view_switch(ui: &Ui, p: Paint) -> Option<El> {
         &views,
         selected,
         |ui: &mut Ui, index: usize, tx: &mut Tx| {
-            let view = if index == 0 {
-                View::Annotations
-            } else {
-                View::Settings
-            };
-            if ui.captures.view != view {
-                tx.settle();
-                ui.flush_drafts();
-                ui.open = None;
-                ui.captures.view = view;
-                ui.captures.confirm_trash = None;
-            }
+            select_view(
+                ui,
+                if index == 0 {
+                    View::Annotations
+                } else {
+                    View::Settings
+                },
+                tx,
+            );
         },
     ))
+}
+
+pub(super) fn select_view(ui: &mut Ui, view: View, tx: &mut Tx) {
+    if ui.captures.view != view {
+        tx.settle();
+        ui.leave_pane();
+        ui.captures.view = view;
+    }
+}
+
+/// The pane header's actions: the annotations' search while their list shows.
+pub(super) fn header_actions(ui: &Ui, p: Paint) -> Vec<El> {
+    if has_list(ui) && ui.captures.view == View::Annotations {
+        let search = super::captures::search_field(ui, p);
+        // Keep room for the third tab and the full pane title at minimum width.
+        #[cfg(target_os = "macos")]
+        let search = if Pane::Screenshots.shown(ui) {
+            search.map(|field| field.w(168.0).shrink().min_w(100.0))
+        } else {
+            search
+        };
+        search.into_iter().collect()
+    } else {
+        Vec::new()
+    }
 }
 
 pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -920,14 +946,19 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     }
     let view = ui.platform.scrawl.clone().unwrap_or_default();
     let enabled = ui.settings.capture.enabled;
-    let mut content = page("content").child(card(p, "enable", top_rows(ui, p, &view)));
+    // Off, the setup screen stands in for the settings, as Meetings' does.
+    // A managed Annotate has nothing to turn on, so its locked row shows.
+    if !enabled && !crate::policy::Policy::current().locks(crate::policy::Lock::Annotate) {
+        return setup::setup(ui, p, &view);
+    }
+    let mut content = page(p, "content").child(card(p, "enable", top_rows(ui, p, &view)));
     if !enabled {
-        return super::scroll_body(p.k, "scroll", content);
+        return super::settings_body(p, "annotate-settings-scroll", content);
     }
     if view.scrawl_running {
         content = content.child(scrawl_running(p, &view));
     }
-    content = content.child(how_it_works(ui, p, &view)).child(section(
+    content = content.child(section(
         p,
         "after",
         tr("After an annotation"),
@@ -939,11 +970,13 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     // Apple's speech recognizer, keeping Hex out of recordings, and replay
     // are macOS's; Linux and Windows transcribe with Hex's model.
     if cfg!(target_os = "macos") {
-        let link = advanced_toggle(ui, p, Pane::Annotate);
-        let open = advanced_open(ui, Pane::Annotate);
-        content = content.child(fold(p, "advanced", link, open.then(|| more_rows(ui, p))));
+        content = content.child(section(p, "advanced", tr("Recording"), more_rows(ui, p)));
     }
-    super::scroll_body(p.k, "scroll", content)
+    super::settings_body(
+        p,
+        "annotate-settings-scroll",
+        content.child(how_it_works(ui, p)),
+    )
 }
 
 #[cfg(test)]
@@ -1139,30 +1172,39 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn rare_settings_stay_folded_until_opened() {
-        let mut rt = pane("mac-scrawl");
-        assert!(rt.find("capture-transcriber").is_none());
-        tap(&mut rt, "advanced-toggle");
+    fn rare_settings_always_show() {
+        let rt = pane("mac-scrawl");
         assert!(rt.find("capture-transcriber").is_some());
         assert!(rt.find("capture-show-in-recordings").is_some());
     }
 
     #[test]
-    fn how_it_works_opens_from_its_link() {
+    fn how_it_works_is_available_after_setup() {
         let mut rt = pane("mac-scrawl");
         assert!(rt.find("how-start").is_none());
-        tap(&mut rt, "how-toggle");
+        tap(&mut rt, "advanced-toggle");
         assert!(rt.find("how-start").is_some());
+        assert!(rt.find("how-draw").is_some());
+        assert!(rt.find("how-stop").is_some());
+        assert!(rt.find("how-pen").is_none());
     }
 
     #[test]
-    fn off_shows_only_the_top_card() {
-        let rt = pane("mac-scrawl-off");
-        assert!(rt.find("capture-enabled").is_some());
+    fn off_shows_the_setup_screen() {
+        let mut rt = pane("mac-scrawl-off");
+        assert!(rt.find("annotate-setup").is_some());
+        // The setup screen names itself: no header stands above it.
+        assert!(rt.find("pane-header").is_none());
+        assert!(rt.find("capture-enabled").is_none());
         assert!(rt.find("capture-shortcut").is_some());
-        assert!(rt.find("how-toggle").is_none());
+        assert!(rt.find("how-start").is_some());
         assert!(rt.find("after").is_none());
-        assert!(rt.find("advanced-toggle").is_none());
+        assert!(rt.find("advanced").is_none());
+        tap(&mut rt, "capture-turn-on");
+        assert!(rt.state.settings.capture.enabled);
+        assert!(rt.find("annotate-setup").is_none());
+        assert!(rt.find("capture-enabled").is_some());
+        assert!(rt.find("pane-header").is_some());
     }
 
     #[cfg(target_os = "macos")]
@@ -1298,7 +1340,7 @@ mod tests {
         let mut rt = agents_pane(home);
         assert_eq!(
             rt.state.agents.selected,
-            vec![true, true, false, false],
+            vec![false, true, true, false],
             "found agents without the skill start checked"
         );
         tap(&mut rt, "agents-install");
@@ -1316,7 +1358,7 @@ mod tests {
             "Pi was not found, so nothing was written for it"
         );
         assert_eq!(
-            rt.state.agents.statuses[0].skill,
+            rt.state.agents.statuses[1].skill,
             SkillState::Current,
             "the row says Installed now"
         );
@@ -1340,17 +1382,17 @@ mod tests {
         std::fs::create_dir_all(home.join(".claude")).unwrap();
         std::fs::create_dir_all(home.join(".pi")).unwrap();
         let mut rt = agents_pane(home);
-        assert_eq!(rt.state.agents.selected, vec![true, false, false, true]);
+        assert_eq!(rt.state.agents.selected, vec![false, true, false, true]);
         tap(&mut rt, "agent-claude-code");
         assert_eq!(rt.state.agents.selected, vec![false, false, false, true]);
         tap(&mut rt, "agent-claude-code");
-        assert_eq!(rt.state.agents.selected, vec![true, false, false, true]);
+        assert_eq!(rt.state.agents.selected, vec![false, true, false, true]);
         // Pi is found, so its row toggles; OpenCode is not found, so its row
         // has no switch and tapping it does nothing.
         tap(&mut rt, "agent-pi");
-        assert_eq!(rt.state.agents.selected, vec![true, false, false, false]);
+        assert_eq!(rt.state.agents.selected, vec![false, true, false, false]);
         tap(&mut rt, "agent-opencode");
-        assert_eq!(rt.state.agents.selected, vec![true, false, false, false]);
+        assert_eq!(rt.state.agents.selected, vec![false, true, false, false]);
     }
 
     /// A skill someone else manages through a symlink is read by content but
@@ -1370,8 +1412,8 @@ mod tests {
         )
         .unwrap();
         let mut rt = agents_pane(&home);
-        assert!(rt.state.agents.statuses[0].linked);
-        assert_eq!(rt.state.agents.statuses[0].skill, SkillState::Outdated);
+        assert!(rt.state.agents.statuses[1].linked);
+        assert_eq!(rt.state.agents.statuses[1].skill, SkillState::Outdated);
         assert!(
             texts(&rt).iter().any(|text| text == "Managed elsewhere"),
             "the row says someone else manages it: {:?}",
@@ -1412,18 +1454,44 @@ mod tests {
         assert_eq!(rt.state.captures.view, View::Annotations);
         assert!(rt.find("captures-list").is_some());
 
-        // With Labs › Screenshots on, the same Annotate item labels the tab
-        // Captures without adding a separate sidebar row.
+        // With Labs › Screenshots on, macOS folds capture into one sidebar item
+        // and header with History / Screenshots / Annotate tabs.
         let shots = pane("captures");
-        assert!(shots.find("nav-annotate").is_some());
-        assert!(shots.find("nav-captures").is_none());
-        assert!(shots.find("annotate-view").is_some());
-        assert!(shots.find("captures-list").is_some());
-        assert!(texts(&shots).iter().any(|t| t == "Captures"));
+        #[cfg(target_os = "macos")]
+        {
+            let mut shots = shots;
+            assert!(shots.find("nav-capture").is_some());
+            assert!(shots.find("nav-annotate").is_none());
+            assert!(shots.find("nav-captures").is_none());
+            assert!(shots.find("capture-view").is_some());
+            assert!(shots.find("annotate-view").is_none());
+            assert!(shots.find("captures-list").is_some());
+            assert!(texts(&shots).iter().any(|t| t == "Capture"));
+            assert!(texts(&shots).iter().any(|t| t == "History"));
+            assert!(texts(&shots).iter().any(|t| t == "Screenshots"));
+            assert!(texts(&shots).iter().any(|t| t == "Annotate"));
 
-        // Off (and Screenshots off): the header switch hides so the opt-in card shows.
+            tap(&mut shots, "capture-view/segment2");
+            assert_eq!(shots.state.captures.view, View::Settings);
+            assert!(shots.find("capture-enabled").is_some());
+            assert!(shots.find("captures-list").is_none());
+
+            tap(&mut shots, "capture-view/segment0");
+            assert_eq!(shots.state.captures.view, View::Annotations);
+            assert!(shots.find("captures-list").is_some());
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            assert!(shots.find("nav-annotate").is_some());
+            assert!(shots.find("nav-captures").is_none());
+            assert!(shots.find("annotate-view").is_some());
+            assert!(shots.find("captures-list").is_some());
+            assert!(texts(&shots).iter().any(|t| t == "Captures"));
+        }
+
+        // Off (and Screenshots off): the header switch hides so the setup screen shows.
         let off = pane("mac-scrawl-off");
         assert!(off.find("annotate-view").is_none());
-        assert!(off.find("capture-enabled").is_some());
+        assert!(off.find("capture-turn-on").is_some());
     }
 }

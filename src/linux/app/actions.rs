@@ -21,6 +21,9 @@ impl LinuxDesktopHost {
             | DesktopAction::ConfirmUpdateSwitch
             | DesktopAction::WindowFocused => {
                 if let Err(error) = self.updater.act(&action) {
+                    if action.is_meeting_hold(&error) {
+                        return Ok(());
+                    }
                     self.error = Some(format!("Could not restart Hex: {error:#}"));
                     return Err(error);
                 }

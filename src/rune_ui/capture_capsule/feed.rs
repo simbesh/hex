@@ -428,6 +428,7 @@ impl CaptureOverlays {
         #[cfg(target_os = "macos")]
         {
             crate::rune_ui::paste_picker::show_in_recordings(shown);
+            crate::rune_ui::translate::show_in_recordings(shown);
             crate::rune_ui::screenshot_thumbnail::show_in_recordings(shown);
             crate::rune_ui::screenshot_thumbnail::editor::show_in_recordings(shown);
             crate::rune_ui::capture_capsule::toolbar::show_in_recordings(shown);
@@ -452,18 +453,16 @@ pub(crate) fn follow(capsule: CaptureCapsule, ink: InkOverlay) {
                 };
                 ink.wake();
                 let inputs = follow.next(&snapshot);
-                // The first frame goes ahead of "Copied", so the capsule
-                // lands with it rather than swapping its check a moment on.
-                let mut screenless = false;
-                if inputs
+                // The capture's first frame replaces the check once it
+                // decodes, after the capsule has already started animating:
+                // decoding first would hold "Copied" back by a frame's
+                // 200–400 ms of the pre-send countdown.
+                let written = inputs
                     .iter()
-                    .any(|input| matches!(input, Input::Written { .. }))
-                    && let Some((bundle, _)) = &follow.shown
-                {
+                    .any(|input| matches!(input, Input::Written { .. }));
+                let mut screenless = false;
+                if written && let Some((bundle, _)) = &follow.shown {
                     screenless = !bundle.join("frames/frame-01.png").exists();
-                    if let Some(image) = first_frame(&images, bundle) {
-                        capsule.thumbnail(image);
-                    }
                 }
                 for input in inputs {
                     // The common first-capture failure, whose own reason is
@@ -475,6 +474,12 @@ pub(crate) fn follow(capsule: CaptureCapsule, ink: InkOverlay) {
                         continue;
                     }
                     capsule.input(input);
+                }
+                if written
+                    && let Some((bundle, _)) = &follow.shown
+                    && let Some(image) = first_frame(&images, bundle)
+                {
+                    capsule.thumbnail(image);
                 }
                 // Sent with only the voice and marks: the helper follows
                 // once its capsule folds.
@@ -536,14 +541,22 @@ fn watch_grant(capsule: CaptureCapsule, need: CaptureNeed) {
 /// the image cache's worker while this thread waits; `None` when neither
 /// reads or decodes.
 fn first_frame(images: &rune::ImageCache, bundle: &std::path::Path) -> Option<rune::Image> {
-    ["frames/frame-01.png", "contact-sheet.png"]
-        .into_iter()
-        .find_map(|name| {
-            let bytes = std::fs::read(bundle.join(name)).ok()?;
-            let image = images.load(bytes);
-            image.wait().ok()?;
-            Some(image)
-        })
+    let loaded = scrawl_capture::handoff::load_bundle(bundle).ok()?.1;
+    [
+        loaded
+            .keyframes
+            .first()
+            .map(|f| f.file.as_str())
+            .unwrap_or(""),
+        &loaded.contact_sheet,
+    ]
+    .into_iter()
+    .find_map(|name| {
+        let bytes = std::fs::read(bundle.join(name)).ok()?;
+        let image = images.load(bytes);
+        image.wait().ok()?;
+        Some(image)
+    })
 }
 
 /// Carries out a press or key on the capsule: Finish and Cancel end the
@@ -574,6 +587,11 @@ pub(crate) fn act(action: Action) {
             command(CaptureCommand::FindPhone),
         ],
         Action::Start(target) => vec![command(CaptureCommand::Start(target))],
+        #[cfg(target_os = "macos")]
+        Action::OpenScreenshotText => {
+            crate::screenshots::open_text();
+            return;
+        }
         // The Screenshots picker's permission was granted: open it again,
         // in the mode its shortcut asked for.
         Action::OpenScreenshots { record } => {
@@ -1068,6 +1086,32 @@ mod tests {
             rule_match: None,
         });
         snapshot
+    }
+
+    /// The written bundle comes to the capsule before its route, so the
+    /// follow loop can push both at once and decode the first frame after:
+    /// the capsule animates in while the frame's 200–400 ms decode runs.
+    #[test]
+    fn a_written_capture_announces_its_bundle_before_its_route() {
+        let mut follow = Follow::default();
+        follow.next(&recording("a"));
+        let inputs = follow.next(&routed(
+            "a",
+            RouteAnswer::Guess {
+                suggested: vec![dest("HEX", "same page")],
+                recent: Vec::new(),
+                site: None,
+            },
+            None,
+        ));
+        assert!(
+            matches!(inputs.first(), Some(Input::Written { .. })),
+            "{inputs:?}"
+        );
+        assert!(
+            matches!(inputs.get(1), Some(Input::Routed(_))),
+            "{inputs:?}"
+        );
     }
 
     #[test]

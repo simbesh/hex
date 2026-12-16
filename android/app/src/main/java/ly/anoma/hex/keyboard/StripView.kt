@@ -35,8 +35,11 @@ import kotlin.math.roundToInt
  * with Labs › Keyboard › Hex key on the left).
  * Idle it shows three suggestions (the likeliest, or the autocorrection in a small chip, in the
  * middle) or a hint and the Hex menu button. Dictating, the mark becomes ✓ and the strip becomes
- * the recording bar: the dot waveform's well grows out of it, with ✕ beside ✓. */
-internal class StripView(context: Context, private val ime: HexKeyboard, private val host: KeyboardView) : FrameLayout(context) {
+ * the recording bar: the dot waveform's well grows out of it, with ✕ beside ✓.
+ * [compact] is Labs › Keyboard › Hardware keyboard's strip without keys: no Hex menu key, and no tools or emoji
+ * panel whose page the keys are needed for. */
+internal class StripView(context: Context, private val ime: HexKeyboard, private val host: KeyboardView,
+                         private val compact: Boolean = false) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
@@ -215,6 +218,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             button.setPadding(dp(8), 0, dp(8), 0); button.isFocusable = true; button.minimumWidth = dp(40)
             idleRow.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
         }
+        if (compact) menuKey.visibility = GONE
         addView(idleRow, LayoutParams(-1, -1))
 
         well.background = shape(color(R.color.sheet), pill / 2f)
@@ -279,7 +283,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             val rowWidth = (MeasureSpec.getSize(widthMeasureSpec) - rowParams.marginStart - rowParams.marginEnd -
                 paddingLeft - paddingRight).coerceAtLeast(0)
             menuKey.measure(MeasureSpec.makeMeasureSpec(rowWidth, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
-            val available = rowWidth - menuKey.measuredWidth -
+            val available = rowWidth - (if (compact) 0 else menuKey.measuredWidth) -
                 (if (toolsKey.visibility == VISIBLE) toolsKey.layoutParams.width else 0)
             val otherTools = listOf(toolEmoji, toolClipboard, toolSettings, toolUndo)
                 .sumOf { if (it.visibility == VISIBLE) it.layoutParams.width else 0 }
@@ -293,7 +297,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             MotionEvent.ACTION_DOWN -> {
                 host.flushRollover()
                 held = false; tracking = true; originX = e.x; originY = e.y; v.isPressed = true
-                if (!recording) postDelayed(hold, ime.feedback.pushToTalkDelayMs)
+                if (!recording) postDelayed(hold, ime.feedback.fork.pushToTalkDelayMs)
             }
             MotionEvent.ACTION_MOVE -> if (tracking) {
                 if (recording) {
@@ -421,15 +425,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val chips = idle && !choosing && !spoken && !noted && !undo &&
             (inlineChips.childCount > 0 || inlinePinned.childCount > 0)
         val line = idle && !choosing && !chips && !undo && !noted && offered.any { it != null }
-        val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure
+        val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure && !compact
         val pinned = swap && toolsPinned
         val show = line && !pinned
         val passwordHint = ime.engine.secure && hint == context.getString(R.string.keyboard_hint_password)
         val toolsEnabled = ime.feedback.keyboardTools
         val busy = !idle || choosing || show || chips || undo || noted || (hint != holdHint && !passwordHint)
         val tools = KeyboardTools.tools(enabled = toolsEnabled, busy = busy, secure = { ime.engine.secure },
-            emoji = { ime.engine.emojiAvailable }, canUndo = { ime.engine.canUndoAutocorrection },
-            clipboard = { ime.hasPasteContent() }, history = { ime.feedback.clipboardHistory })
+            emoji = { !compact && ime.engine.emojiAvailable }, canUndo = { ime.engine.canUndoAutocorrection },
+            clipboard = { ime.hasPasteContent() }, history = { !compact && ime.feedback.clipboardHistory })
         val preview = if (ime.engine.secure) null else ime.clipboardPreview
         val pasteInTools = StripTool.Paste in tools
         val pasteBesideWords = !pasteInTools && idle && !choosing && !spoken && !noted && !undo && !chips &&

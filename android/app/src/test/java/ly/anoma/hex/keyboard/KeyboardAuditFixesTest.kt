@@ -56,19 +56,33 @@ class KeyboardAuditFixesTest {
         override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     }
 
+    @Test fun forkSettingsReadExistingKeysAndKeepCustomHoldDelaySeparate() {
+        val storage = MemoryPrefs()
+        storage.edit().putBoolean("gboardTyping", true).putInt("clipboardHistorySize", 50)
+            .putBoolean("pasteCopiedImages", true).putLong("pushToTalkDelayMs", 150L).apply()
+        val prefs = TypingPreferences(storage)
+        prefs.holdDelay = HoldDelay.Custom
+        prefs.holdDelayCustom = 425
+        assertEquals(430L, prefs.holdKeysMillis) // Upstream rounds to the nearest 10 ms.
+        assertEquals(150L, prefs.fork.pushToTalkDelayMs)
+        assertTrue(prefs.fork.gboardTyping)
+        assertTrue(prefs.fork.pasteCopiedImages)
+        assertEquals(50, prefs.fork.clipboardHistorySize)
+    }
+
     @Test fun pushToTalkDelayPersistsIndependentlyOfTypingHolds() {
         val storage = MemoryPrefs()
         val prefs = TypingPreferences(storage)
-        assertEquals(350L, prefs.pushToTalkDelayMs)
+        assertEquals(350L, prefs.fork.pushToTalkDelayMs)
         assertEquals(listOf(100L, 150L, 200L, 250L, 350L), PushToTalkDelay.choices)
         prefs.holdDelay = HoldDelay.Long
         for (millis in PushToTalkDelay.choices) {
-            prefs.pushToTalkDelayMs = millis
-            assertEquals(millis, TypingPreferences(storage).pushToTalkDelayMs)
+            prefs.fork.pushToTalkDelayMs = millis
+            assertEquals(millis, TypingPreferences(storage).fork.pushToTalkDelayMs)
             assertEquals(HoldDelay.Long, prefs.holdDelay)
         }
-        prefs.pushToTalkDelayMs = 0L
-        assertEquals(350L, prefs.pushToTalkDelayMs)
+        prefs.fork.pushToTalkDelayMs = 0L
+        assertEquals(350L, prefs.fork.pushToTalkDelayMs)
     }
 
     /** Simulates an Android InputConnection whose selection updates and surrounding-text visibility can lag behind commits. */
@@ -473,6 +487,22 @@ class KeyboardAuditFixesTest {
         fr.tap("hpmme")
         fr.engine.space()
         assertEquals("L'homme ", fr.editor.text.toString())
+    }
+
+    // Labs › Keyboard › Smart quotes: a quote before a digit stands for dropped digits, so it closes ("anni ’80"),
+    // while a quote before a word still opens.
+    @Test fun aDecadesQuoteClosesOnceItsDigitIsTyped() {
+        val it = Harness("anni ", lang = Spoken.Italian)
+        it.prefs.smartQuotes = true
+        it.engine.quote('\'')
+        assertEquals("anni ‘", it.editor.text.toString())
+        it.engine.type("8"); it.engine.type("0")
+        assertEquals("anni ’80", it.editor.text.toString())
+        val en = Harness("he said ")
+        en.prefs.smartQuotes = true
+        en.engine.quote('\'')
+        en.tap("hi")
+        assertEquals("he said ‘hi", en.editor.text.toString())
     }
 
     @Test fun blockedFixPreservesWordForNextWordRevisionAndSentenceStartSwipeKeepsIPhoneCasing() {
