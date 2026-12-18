@@ -22,6 +22,18 @@ internal class ForkTypingPreferences(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(PASTE_COPIED_IMAGES, false)
         set(value) { prefs.edit().putBoolean(PASTE_COPIED_IMAGES, value).apply() }
 
+    val screenshotFolder: String? get() = prefs.getString(SCREENSHOT_FOLDER, null)
+    var screenshotSeen: Long
+        get() = prefs.getLong(SCREENSHOT_SEEN, 0L)
+        set(value) { prefs.edit().putLong(SCREENSHOT_SEEN, value).apply() }
+
+    fun setScreenshotFolder(folder: String?, now: Long) {
+        val edit = prefs.edit()
+        if (folder == null) edit.remove(SCREENSHOT_FOLDER).remove(SCREENSHOT_SEEN)
+        else edit.putString(SCREENSHOT_FOLDER, folder).putLong(SCREENSHOT_SEEN, now)
+        edit.apply()
+    }
+
     var pushToTalkDelayMs: Long
         get() = prefs.getLong(PUSH_TO_TALK_DELAY_MS, PushToTalkDelay.DEFAULT_MS)
             .takeIf { it in PushToTalkDelay.choices } ?: PushToTalkDelay.DEFAULT_MS
@@ -31,6 +43,8 @@ internal class ForkTypingPreferences(private val prefs: SharedPreferences) {
         const val GBOARD_TYPING = "gboardTyping"
         const val CLIPBOARD_HISTORY_SIZE = "clipboardHistorySize"
         const val PASTE_COPIED_IMAGES = "pasteCopiedImages"
+        const val SCREENSHOT_FOLDER = "screenshotFolder"
+        private const val SCREENSHOT_SEEN = "screenshotSeen"
         const val PUSH_TO_TALK_DELAY_MS = "pushToTalkDelayMs"
     }
 }

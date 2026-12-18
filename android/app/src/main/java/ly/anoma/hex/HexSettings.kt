@@ -495,6 +495,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 R.string.adaptive_touch to R.string.settings_privacy_lab_touch,
                                 R.string.fast_taps to R.string.settings_privacy_lab_fast_taps,
                                 R.string.pick_model to R.string.settings_privacy_lab_model,
+                                R.string.save_screenshots to R.string.save_screenshots_privacy,
                                 R.string.clipboard_history to R.string.settings_privacy_lab_clipboard,
                                 R.string.imported_words to R.string.settings_privacy_lab_words,
                                 R.string.learn_words to R.string.settings_privacy_lab_learned).forEachIndexed { i, (name, keeps) ->
@@ -808,6 +809,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Rule()
                                 Toggle(stringResource(R.string.paste_copied_images), stringResource(R.string.paste_copied_images_detail),
                                     pasteCopiedImages, noteLines = Int.MAX_VALUE) { typing.fork.pasteCopiedImages = it }
+                                Rule()
+                                ScreenshotSetting(typing.fork, typing.fork.screenshotFolder)
                                 Rule()
                                 Toggle(stringResource(R.string.password_manager_suggestions),
                                     stringResource(R.string.password_manager_suggestions_detail),

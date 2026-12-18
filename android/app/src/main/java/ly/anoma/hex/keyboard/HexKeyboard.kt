@@ -197,10 +197,12 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.HEX_KEY_LEFT) view?.hexKeySideChanged()
         if (key == TypingPreferences.USE_IMPORTED_WORDS || key == TypingPreferences.IMPORTED_WORDS) engine.personalWordsChanged()
         if (key == TypingPreferences.CLIPBOARD_HISTORY) clipKeeper.sync()
+        if (key == ForkTypingPreferences.SCREENSHOT_FOLDER) { screenshots.sync(); watchClipboard() }
         if (key == ForkTypingPreferences.PASTE_COPIED_IMAGES || key == TypingPreferences.OFFER_COPIED) watchClipboard()
         if (key == TypingPreferences.OFFER_COPIED || key == TypingPreferences.CLIPBOARD_HISTORY) view?.toolsChanged()
     }
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
+    private val screenshots by lazy { ScreenshotClipboard(this, feedback.fork, clipboard) { inField && engine.secure } }
     private val stripClipboard by lazy { StripClipboard(this, clipboard) { inField } }
     private var viewing = false
     private fun watchClipboard() = stripClipboard.watch(viewing && bar == null)
@@ -249,6 +251,7 @@ class HexKeyboard : InputMethodService() {
         collapsed = opensCollapsed()
         clipKeeper.sync()
         remoteClipboard.start()
+        screenshots.sync()
         ClipboardHistory.changed = { clipUpdates.post(refreshClips) }
         refreshClips.run()
     }
@@ -399,6 +402,7 @@ class HexKeyboard : InputMethodService() {
         super.onStartInputView(info, restarting)
         matchNavigationBar()
         clipKeeper.copied()
+        if (!restarting || !viewing) screenshots.check()
         refreshClips.run()
         // A subtype or lab change may have arrived while no view existed: it shows the right one.
         if (voiceOnly()) collapsed = false
@@ -828,6 +832,7 @@ class HexKeyboard : InputMethodService() {
         stripClipboard.close()
         clipKeeper.stop()
         remoteClipboard.stop()
+        screenshots.close()
         ClipboardHistory.changed = null; clipUpdates.removeCallbacks(refreshClips)
         bar?.removeCallbacks(pendingLeave)
         view?.cancelGestures(); view = null; bar = null; engine.surface = null; capture.close(); super.onDestroy()

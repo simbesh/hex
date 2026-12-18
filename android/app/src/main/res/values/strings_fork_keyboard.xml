@@ -8,4 +8,8 @@
     <string name="keyboard_paste_image">Paste copied image</string>
     <string name="keyboard_paste_image_failed">Couldn’t paste the image</string>
     <string name="keyboard_clipboard_image">Copied image</string>
+    <string name="save_screenshots">Save screenshots to clipboard</string>
+    <string name="save_screenshots_detail">Choose your Screenshots folder. Hex copies new screenshots to the Android clipboard and shows a thumbnail you can tap to paste.</string>
+    <string name="save_screenshots_privacy">Reads the selected folder and puts new screenshots on the system clipboard, where other apps can paste them. Turning this off releases folder access.</string>
+    <string name="save_screenshots_failed">Choose a Screenshots folder on this device.</string>
 </resources>

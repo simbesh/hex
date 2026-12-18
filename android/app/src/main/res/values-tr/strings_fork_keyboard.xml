@@ -6,4 +6,8 @@
     <string name="clipboard_history_size">Geçmiş boyutu</string>
     <string name="clipboard_history_size_detail">Sabitlenmemiş metin sınırı: 20, 50 veya 100. Azaltmak, en uzun süredir kopyalanmamış veya yapıştırılmamış metinleri siler. Sabitlenmiş metinler başta kalır.</string>
     <string name="keyboard_clipboard_image">Kopyalanan görsel</string>
+    <string name="save_screenshots">Ekran görüntülerini panoya kaydet</string>
+    <string name="save_screenshots_detail">Ekran görüntüleri klasörünü seçin. Hex yeni ekran görüntülerini Android panosuna kopyalar. Yapıştırmak için küçük resme dokunun.</string>
+    <string name="save_screenshots_privacy">Seçilen klasörü okur ve yeni ekran görüntülerini diğer uygulamalara yapıştırabileceğiniz sistem panosuna kopyalar. Kapatıldığında klasör erişimi kaldırılır.</string>
+    <string name="save_screenshots_failed">Bu cihazdaki ekran görüntüleri klasörünü seçin.</string>
 </resources>
