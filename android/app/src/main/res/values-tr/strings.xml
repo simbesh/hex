@@ -141,6 +141,8 @@
     <string name="settings_privacy_policy">Gizlilik politikası</string>
     <string name="settings_licences">Açık kaynak lisansları</string>
     <string name="settings_labs">Labs</string>
+    <string name="labs_filter">Labs ayarlarını filtrele</string>
+    <string name="labs_filter_empty">Eşleşen ayar yok</string>
     <string name="labs_dictation">Dikte</string>
     <string name="fast_english">Daha hızlı İngilizce dikte</string>
     <string name="fast_english_detail">Tek seferlik %1$d MB indirmeden sonra birkaç kat daha hızlı. Diğer diller değişmez.</string>
