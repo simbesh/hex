@@ -154,6 +154,8 @@
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_licences">Open-source licences</string>
     <string name="settings_labs">Labs</string>
+    <string name="labs_filter">Filter Labs</string>
+    <string name="labs_filter_empty">No matching settings</string>
     <string name="labs_dictation">Dictation</string>
     <!-- Labs › Dictation › Faster English dictation. Never name a speech engine or model in these. %1$d: the download's
          size in MB (ModelStore.english). -->

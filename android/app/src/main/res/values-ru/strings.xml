@@ -145,6 +145,8 @@
     <string name="settings_privacy_policy">Политика конфиденциальности</string>
     <string name="settings_licences">Лицензии открытого ПО</string>
     <string name="settings_labs">Лаборатория</string>
+    <string name="labs_filter">Фильтр настроек</string>
+    <string name="labs_filter_empty">Нет подходящих настроек</string>
     <string name="labs_dictation">Диктовка</string>
     <string name="fast_english">Быстрая диктовка на английском</string>
     <string name="fast_english_detail">В несколько раз быстрее после разовой загрузки %1$d МБ. Другие языки не меняются.</string>
