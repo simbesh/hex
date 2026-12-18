@@ -92,6 +92,27 @@ to finish. A shorter tap starts hands-free dictation. Tap ✓ to finish.
 The delay applies only to the logo. **Hold delay** still controls accents,
 symbols and the spacebar. The SwiftKey layout’s comma keeps its 350 ms delay.
 
+## Quick paste a screenshot
+
+In **Labs → Keyboard**, turn on **Save screenshots to clipboard** and grant
+read access to the local **Screenshots** folder. The picker starts in
+**DCIM/Screenshots** on Samsung and **Pictures/Screenshots** elsewhere.
+If your phone saves screenshots elsewhere, select that folder instead.
+
+Take a screenshot, then tap its thumbnail on the Hex keyboard in an app
+that accepts images. Hold the thumbnail to hide it. A newer copy takes
+priority. Hex checks for new PNG, JPEG and WebP files with names starting
+with `Screenshot` in the selected folder when Android reports media changes
+and when the keyboard opens. It skips files from before setup or more than
+five minutes old, and hides previews in password fields.
+
+This lab works without **Keyboard tools** or **Clipboard history**. Screenshots
+go on the Android system clipboard and can be pasted by other apps. Hex
+only retains images in its history if both **Clipboard history** and
+**Paste copied images** are enabled. Desktop clipboard sync only sends text.
+Turning the lab off stops watching and releases the folder permission.
+It leaves the original files in place.
+
 ## Sync the phone clipboard to the desktop
 
 On a Wayland Linux desktop, enable **Labs → Remote devices** and **Labs →

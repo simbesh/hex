@@ -70,6 +70,22 @@ class KeyboardAuditFixesTest {
         assertEquals(50, prefs.fork.clipboardHistorySize)
     }
 
+    @Test fun screenshotConsentStartsOffAndClearsItsWatermarkOnDisable() {
+        val storage = MemoryPrefs()
+        val fork = TypingPreferences(storage).fork
+        assertEquals(null, fork.screenshotFolder)
+        fork.setScreenshotFolder("folder", 1200L)
+        assertEquals(1200L, fork.screenshotSeen)
+        fork.screenshotSeen = 1500L
+        val restored = TypingPreferences(storage).fork
+        assertEquals("folder", restored.screenshotFolder)
+        assertEquals(1500L, restored.screenshotSeen)
+        assertFalse(restored.pasteCopiedImages)
+        restored.setScreenshotFolder(null, 0L)
+        assertEquals(null, fork.screenshotFolder)
+        assertEquals(0L, fork.screenshotSeen)
+    }
+
     @Test fun pushToTalkDelayPersistsIndependentlyOfTypingHolds() {
         val storage = MemoryPrefs()
         val prefs = TypingPreferences(storage)

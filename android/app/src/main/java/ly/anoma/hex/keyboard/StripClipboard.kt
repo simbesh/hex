@@ -22,13 +22,15 @@ internal class StripClipboard(private val ime: HexKeyboard, private val clipboar
         val allowed = watchingClipboard && inField() && !engine.secure
         savedPaste = if (allowed && !hasClip && feedback.clipboardHistory)
             ClipboardRules.latestCopy(ClipboardHistory.items(ime)) else null
-        clipboardPreviews.refresh(images = allowed && (feedback.fork.pasteCopiedImages || feedback.keyboardTools),
+        val images = allowed && (feedback.fork.pasteCopiedImages || feedback.keyboardTools ||
+            (feedback.fork.screenshotFolder != null && clipboard.primaryClipDescription?.isScreenshot() == true))
+        clipboardPreviews.refresh(images = images,
             text = allowed && feedback.keyboardTools && feedback.offerCopied, saved = savedPaste)
         if (oldClip != hasClip || oldSaved?.content != savedPaste?.content) engine.clipboardChanged()
     }
 
     fun watch(visible: Boolean) {
-        val watch = visible && (feedback.keyboardTools || feedback.fork.pasteCopiedImages)
+        val watch = visible && (feedback.keyboardTools || feedback.fork.pasteCopiedImages || feedback.fork.screenshotFolder != null)
         if (watch != watchingClipboard) {
             watchingClipboard = watch
             if (watch) clipboard.addPrimaryClipChangedListener(clipboardChanged)

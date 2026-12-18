@@ -6,4 +6,8 @@
     <string name="clipboard_history_size">历史记录数量</string>
     <string name="clipboard_history_size_detail">未固定文字的上限：20、50 或 100 条。调低上限会删除最久未复制或粘贴的文字。固定文字始终排在最前面。</string>
     <string name="keyboard_clipboard_image">复制的图片</string>
+    <string name="save_screenshots">将屏幕截图保存到剪贴板</string>
+    <string name="save_screenshots_detail">选择屏幕截图文件夹。Hex 会将新截图复制到 Android 剪贴板，点按缩略图即可粘贴。</string>
+    <string name="save_screenshots_privacy">读取所选文件夹，并将新截图复制到系统剪贴板，供其他应用粘贴。关闭后将取消文件夹访问权限。</string>
+    <string name="save_screenshots_failed">请选择此设备上的屏幕截图文件夹。</string>
 </resources>
