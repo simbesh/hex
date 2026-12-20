@@ -1,117 +1,172 @@
-//! A Screenshots recording once written: its movie is saved to the
-//! screenshots folder as "Hex Recording … .mp4", as a shot's PNG is, and
-//! its card shows in the corner from its first frame, pointing at that
-//! file. The recording itself is an Annotate capture
-//! (`CaptureCommand::Clip`) that skips the clipboard and the router; its
-//! bundle keeps Annotate's own copy, which Annotate's retention may trash.
+//! A Screenshots recording once written: the recorded movie and its sound
+//! tracks live in Annotate's staging bundle, separate from the delivery
+//! pipeline's private owner-only backing. The pipeline muxes once into that
+//! backing, exports it as "Hex Recording … .mp4" when asked, copies the movie
+//! URL, shows a card from the first frame, and opens the video editor when
+//! selected. If muxing or a requested save fails, the staging bundle is kept
+//! as the only recoverable original with audio; when Save is off it is kept
+//! too if muxing failed, otherwise cleaned after a successful delivery. Kept
+//! staging bundles are bounded by the 24 hour recovery sweep in `staging`,
+//! and live or finishing bundles are protected from it.
 
 use std::path::{Path, PathBuf};
 
-use crate::history::captures::{CaptureKind, CaptureWord};
+pub(crate) mod sources;
+pub(crate) use sources::{SourceKind, Sources, lookup};
+
+use super::after_capture::{self, MoviePlan, MoviePoster, MovieWrite};
+use crate::capture_host::staging;
+use crate::rune_ui::screenshot_thumbnail::Taken;
 use crate::rune_ui::screenshot_thumbnail::editor::clip;
-use crate::rune_ui::screenshot_thumbnail::{Recording, Taken};
+
+/// Startup cleanup hook for `screenshots.rs` (next to
+/// `artifact::reconcile_startup()`): bounds abandoned failed recording
+/// bundles to the 24 hour recovery window without creating the staging root
+/// or starting a worker when none exist.
+pub(super) fn cleanup_abandoned_startup() {
+    staging::startup();
+}
 
 /// The capture host's hook for each written recording, on its finishing
-/// thread: the movie is saved and the card read on a thread of its own.
+/// thread: the movie is delivered and the card read on a thread of its own.
 pub(super) fn written(bundle: PathBuf) {
+    let live = staging::DeliveryLive::protect(bundle.clone());
     let spawned = std::thread::Builder::new()
         .name("hex-recording-card".into())
         .spawn(move || {
-            if let Err(error) = show(&bundle) {
-                tracing::warn!(%error, bundle = %bundle.display(), "could not show the recording");
+            let _live = live;
+            let delivered = show(&bundle);
+            if delivered.is_err() {
+                tracing::warn!(
+                    code = "recording_delivery_failed",
+                    "could not deliver the recording"
+                );
                 crate::feedback::play(crate::feedback::Tone::Error);
             }
+            staging::after_delivery(&bundle);
         });
-    if let Err(error) = spawned {
-        tracing::warn!(%error, "could not show the recording");
+    if spawned.is_err() {
+        tracing::warn!(
+            code = "recording_worker_failed",
+            "could not deliver the recording"
+        );
+        staging::ensure_sweeper();
     }
+}
+
+/// The final backing's length in bytes. A missing or unreadable size is left
+/// unknown, and symlinks and non-files never count as the recording.
+fn final_file_bytes(path: &Path) -> Option<u64> {
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    metadata.is_file().then_some(metadata.len())
 }
 
 fn show(bundle: &Path) -> anyhow::Result<()> {
     use scrawl_capture::helper::{self, FrameTimes};
     let (recorded, words) = clip::recorded(bundle)?;
-    let folder = crate::app_settings::screenshot_settings().folder();
-    let sound = sound(bundle);
-    // Read the recorded area before cleaning up the staging bundle.
+    let settings = crate::app_settings::screenshot_settings();
+    let folder = settings.folder();
+    let plan = MoviePlan::from_settings(&settings);
+    anyhow::ensure!(plan.any_action(), "no recording output is enabled");
+    let save_requested = plan.save;
+    let in_staging = staging::is_clip_staging(bundle);
+    let sound = sources::from_bundle(bundle);
+    let source_inputs = sources::enabled().then(|| sound.clone());
+    // Read the recorded area before possibly cleaning up the staging bundle.
     let (display_id, screen, capture) = recorded_area(bundle);
-    // A failed save still shows the card, on the staged copy.
-    let (movie, saved_copy) = match save(&recorded, &sound, &folder) {
-        Ok((movie, mux_failed)) => {
-            tracing::info!(path = %movie.display(), "recording saved");
-            super::clear_save_error();
-            if mux_failed {
-                crate::feedback::play(crate::feedback::Tone::Error);
-            }
-            (movie, true)
-        }
-        Err(error) => {
-            tracing::warn!(%error, folder = %folder.display(), "could not save the recording");
-            super::record_save_error(&folder, &error);
-            crate::feedback::play(crate::feedback::Tone::Error);
-            (recorded, false)
-        }
-    };
-    if saved_copy
-        && bundle
-            .parent()
-            .and_then(|parent| parent.file_name())
-            .is_some_and(|name| name == ".clip-staging")
-    {
-        let _ = std::fs::remove_dir_all(bundle);
-    }
-    let probe = helper::probe(&movie)?;
-    let duration_ms = probe.duration_ms;
-    let frame = helper::frames(&movie, FrameTimes::At(&[0]), super::SHARP_PX)?
-        .into_iter()
-        .next()
-        .ok_or_else(|| anyhow::anyhow!("the recording has no frames"))?;
-    let sharp = super::sharp(frame.width, frame.height, &frame.rgba);
-    let (width, height, small) =
-        super::shrink(frame.width, frame.height, &frame.rgba, super::THUMB_PX);
-    let timed = words
-        .iter()
-        .map(|word| CaptureWord {
-            t0: word.t0,
-            t1: word.t1,
-            text: word.text.clone(),
-        })
-        .collect();
-    super::remember(
-        super::Remembered {
-            kind: CaptureKind::Recording,
-            file: &movie,
-            size: [probe.width, probe.height],
-            duration_ms,
-            timed,
+    let runtime = after_capture::system_runtime()?;
+    let report = after_capture::deliver_movie(
+        &runtime,
+        plan,
+        &folder,
+        words.clone(),
+        source_inputs,
+        |path| write_movie(&recorded, &sound, path),
+        |path| {
+            let probe = helper::probe(path)?;
+            let duration_ms = probe.duration_ms;
+            let bytes = final_file_bytes(path);
+            let audio_tracks = probe.audio_tracks;
+            let frame = helper::frames(path, FrameTimes::At(&[0]), super::SHARP_PX)?
+                .into_iter()
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("the recording has no frames"))?;
+            let sharp = super::sharp(frame.width, frame.height, &frame.rgba);
+            let (width, height, small) =
+                super::shrink(frame.width, frame.height, &frame.rgba, super::THUMB_PX);
+            let display_scale = {
+                use scrawl_capture::screens;
+                let displays = screens::displays();
+                display_id
+                    .and_then(|id| displays.iter().find(|d| d.id == id))
+                    .map_or(2.0_f32, |d| (d.scale as f32).clamp(1.0, 3.0))
+            };
+            let poster_scale = poster_scale([frame.width, frame.height], capture, display_scale);
+            Ok(MoviePoster {
+                taken: Taken {
+                    path: path.to_path_buf(),
+                    width,
+                    height,
+                    rgba: small,
+                    sharp,
+                    full_size: Some([frame.width, frame.height]),
+                    scale: poster_scale,
+                    display_id,
+                    screen,
+                    capture,
+                },
+                duration_ms,
+                bytes,
+                audio_tracks,
+            })
         },
-        (width, height, &small),
-    );
-    let display_scale = {
-        use scrawl_capture::screens;
-        let displays = screens::displays();
-        display_id
-            .and_then(|id| displays.iter().find(|d| d.id == id))
-            .map_or(2.0_f32, |d| (d.scale as f32).clamp(1.0, 3.0))
-    };
-    let poster_scale = poster_scale([frame.width, frame.height], capture, display_scale);
-    if let Some(overlays) = super::OVERLAYS.get() {
-        overlays.thumbnail.show_recording(
-            Taken {
-                path: movie,
-                width,
-                height,
-                rgba: small,
-                sharp,
-                full_size: Some([frame.width, frame.height]),
-                scale: poster_scale,
-                display_id,
-                screen,
-                capture,
-            },
-            Recording { duration_ms, words },
+    )?;
+    if report.all_failed() {
+        anyhow::bail!("recording was not delivered ({})", report.failed_actions());
+    }
+    for failure in &report.failures {
+        tracing::warn!(
+            artifact = %report.artifact_id,
+            action = failure.action.id(),
+            "recording action failed"
         );
     }
+    let remove_staging = staging_can_be_removed(
+        in_staging,
+        save_requested,
+        report.export.is_some(),
+        report.mux_failed,
+    ) && !report.source_handoff_failed;
+    if remove_staging && staging::remove_staging_bundle(bundle).is_err() {
+        tracing::warn!(
+            artifact = %report.artifact_id,
+            code = "staging_cleanup_failed",
+            "could not clean up recording staging"
+        );
+    }
+    tracing::info!(
+        artifact = %report.artifact_id,
+        saved = report.export.is_some(),
+        mux_failed = report.mux_failed,
+        source_handoff_failed = report.source_handoff_failed,
+        staging_kept = in_staging && !remove_staging,
+        "recording delivered"
+    );
     Ok(())
+}
+
+/// The staging bundle holds the original movie and its separate audio tracks.
+/// It may be deleted only after delivery succeeded with the audio included and,
+/// when saving was requested, the export exists, and any required private
+/// source handoff succeeded. Save off still cleans up a successful silent-free
+/// delivery; mux failure always keeps the audio source.
+fn staging_can_be_removed(
+    staging: bool,
+    save_requested: bool,
+    exported: bool,
+    mux_failed: bool,
+) -> bool {
+    staging && !mux_failed && (!save_requested || exported)
 }
 
 /// How many of the poster's pixels make a point, so the editor opens the
@@ -163,129 +218,15 @@ fn recorded_area(bundle: &Path) -> (Option<u32>, (f32, f32), Option<[f32; 4]>) {
     }
 }
 
-/// An audio file the bundle kept beside the movie, and where its time zero
-/// sits after the movie's start (before it when negative).
-#[derive(Debug, PartialEq)]
-struct Sound {
-    file: PathBuf,
-    offset_ms: i64,
-}
-
-/// The sound a recording kept: the microphone's `audio.wav` (sample 0 is
-/// the capture's start, `videoOffsetMs` before the movie's first frame)
-/// unless it is all silence, as with no microphone, and the computer's
-/// audio unless nothing played, placed by the times `capture.json` gives it
-/// and the movie.
-fn sound(bundle: &Path) -> Vec<Sound> {
-    sound_with(bundle, computer_audio_heard)
-}
-
-/// [`sound`], with `computer_heard` saying whether a computer audio file
-/// holds anything but silence.
-fn sound_with(bundle: &Path, computer_heard: impl Fn(&Path) -> bool) -> Vec<Sound> {
-    let read = |name: &str| -> Option<serde_json::Value> {
-        serde_json::from_slice(&std::fs::read(bundle.join(name)).ok()?).ok()
-    };
-    let mut sound = Vec::new();
-    let mic = scrawl_capture::bundle::read_manifest(bundle)
-        .ok()
-        .and_then(|m| Some((m.audio?, m.video_offset_ms as i64)))
-        .or_else(|| {
-            if bundle.join(scrawl_capture::bundle::MANIFEST).exists() {
-                return None;
-            }
-            let scrawl = read("scrawl.json")?;
-            let name = scrawl["audio"].as_str()?.to_owned();
-            (!name.is_empty()
-                && Path::new(&name)
-                    .components()
-                    .all(|p| matches!(p, std::path::Component::Normal(_))))
-            .then(|| (name, scrawl["videoOffsetMs"].as_i64().unwrap_or(0)))
-        });
-    if let Some((name, offset)) = mic {
-        let native_mic = bundle.join("mic.wav");
-        let file = if native_mic.is_file() && heard(&native_mic) {
-            Some(native_mic)
-        } else {
-            let fallback = bundle.join(name);
-            heard(&fallback).then_some(fallback)
-        };
-        if let Some(file) = file {
-            sound.push(Sound {
-                file,
-                offset_ms: -offset,
-            });
-        }
-    }
-    if let Some(manifest) = read("capture.json")
-        && let Some(video) = manifest["sources"][0]["start_ns"].as_i64()
-        && let Some(files) = manifest["files"].as_array()
-    {
-        for entry in files {
-            if entry["kind"]["type"] == "system_audio"
-                && let (Some(name), Some(start)) =
-                    (entry["name"].as_str(), entry["start_ns"].as_i64())
-            {
-                let file = bundle.join(name);
-                // Nothing played: a track of silence would only cost the save a
-                // pass over the whole movie to mix it in.
-                if !computer_heard(&file) {
-                    tracing::info!("left the computer's silent audio out of the recording");
-                    continue;
-                }
-                sound.push(Sound {
-                    file,
-                    offset_ms: (start - video) / 1_000_000,
-                });
-            }
-        }
-    }
-    sound
-}
-
-/// Whether a 16-bit WAV holds anything but silence: a capture with no
-/// microphone, or one that delivered nothing, is all zeros.
-fn heard(wav: &Path) -> bool {
-    louder_than(wav, 1)
-}
-
-/// The computer's audio with nothing playing, once through AAC: no sample
-/// past -75 dBFS (measured takes sat at -91 dB), of 16 bits' 32768.
-const COMPUTER_SILENCE: u16 = 5;
-
-/// Whether the computer's audio file holds anything but silence, by its
-/// loudest sample. One that can't be read is kept: the mix decides.
-fn computer_audio_heard(file: &Path) -> bool {
-    let wav = file.with_extension("level.wav");
-    let exported = scrawl_capture::helper::export_audio(file, &wav);
-    let heard = match &exported {
-        Ok(()) => louder_than(&wav, COMPUTER_SILENCE),
-        Err(error) => {
-            tracing::warn!(%error, "could not measure the computer's audio; keeping it");
-            true
-        }
-    };
-    let _ = std::fs::remove_file(&wav);
-    heard
-}
-
-/// Whether any sample of a 16-bit WAV is further from zero than `floor`.
-fn louder_than(wav: &Path, floor: u16) -> bool {
-    hound::WavReader::open(wav).is_ok_and(|mut reader| {
-        reader
-            .samples::<i16>()
-            .any(|sample| sample.is_ok_and(|sample| sample.unsigned_abs() > floor))
-    })
-}
-
-/// `movie` saved as a fresh "Hex Recording … .mp4" in `folder`, making the
-/// folder if it's missing, with `sound` mixed in as one AAC track. Without
-/// sound it's a copy, which on one volume is a clone: instant, and taking no
-/// space until either changes. Returns `(path, mux_failed)`: a mix that fails
-/// saves the silent copy and flags `mux_failed` so the caller can alert the user.
-fn save(movie: &Path, sound: &[Sound], folder: &Path) -> anyhow::Result<(PathBuf, bool)> {
-    std::fs::create_dir_all(folder)?;
-    let path = super::save::recording_path(folder);
+/// Writes the movie into a reserved private path, mixing `sound` when it
+/// has audio. A mix that fails falls back to the silent copy and reports
+/// `mux_failed` so the delivery runner can sound the error tone while still
+/// delivering the silent movie.
+fn write_movie(
+    movie: &Path,
+    sound: &[sources::SourceFile],
+    path: &Path,
+) -> anyhow::Result<MovieWrite> {
     let mut mux_failed = false;
     if !sound.is_empty() {
         let audio: Vec<_> = sound
@@ -295,17 +236,20 @@ fn save(movie: &Path, sound: &[Sound], folder: &Path) -> anyhow::Result<(PathBuf
                 offset_ms: sound.offset_ms,
             })
             .collect();
-        match scrawl_capture::helper::mux(movie, &audio, &path) {
-            Ok(()) => return Ok((path, false)),
-            Err(error) => {
-                tracing::warn!(%error, "could not mix the recording's sound in; saving it silent");
-                let _ = std::fs::remove_file(&path);
+        match scrawl_capture::helper::mux(movie, &audio, path) {
+            Ok(()) => return Ok(MovieWrite { mux_failed: false }),
+            Err(_) => {
+                tracing::warn!(
+                    code = "recording_mux_failed",
+                    "could not mix the recording's sound in; saving it silent"
+                );
+                let _ = std::fs::remove_file(path);
                 mux_failed = true;
             }
         }
     }
-    std::fs::copy(movie, &path)?;
-    Ok((path, mux_failed))
+    std::fs::copy(movie, path)?;
+    Ok(MovieWrite { mux_failed })
 }
 
 #[cfg(test)]
@@ -313,15 +257,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_recording_saves_beside_the_shots_and_never_over_one() {
-        let folder =
-            std::env::temp_dir().join(format!("hex-recording-save-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        let source = std::env::temp_dir().join(format!("hex-recording-{}.mp4", std::process::id()));
+    fn staging_cleanup_respects_save_off_and_keeps_failed_mux_or_save_original() {
+        assert!(!staging_can_be_removed(true, true, true, true));
+        assert!(!staging_can_be_removed(true, true, false, false));
+        assert!(!staging_can_be_removed(true, false, false, true));
+        assert!(staging_can_be_removed(true, false, false, false));
+        assert!(staging_can_be_removed(true, true, true, false));
+        assert!(!staging_can_be_removed(false, true, true, false));
+    }
+
+    #[test]
+    fn write_movie_copies_the_silent_source_and_exports_never_overwrite() {
+        let root = std::env::temp_dir().join(format!("hex-recording-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("exports");
+        std::fs::create_dir_all(&root).unwrap();
+        let source = root.join("recorded.mp4");
         std::fs::write(&source, b"movie").unwrap();
-        let (first, mux_failed_1) = save(&source, &[], &folder).unwrap();
-        let (second, mux_failed_2) = save(&source, &[], &folder).unwrap();
-        assert!(!mux_failed_1 && !mux_failed_2);
+        let private = root.join("private.mp4");
+        let write = write_movie(&source, &[], &private).unwrap();
+        assert!(!write.mux_failed);
+        assert_eq!(std::fs::read(&private).unwrap(), b"movie");
+        let first = crate::screenshots::save::copy_recording(&folder, &private).unwrap();
+        let second = crate::screenshots::save::copy_recording(&folder, &private).unwrap();
         let name = first.file_name().unwrap().to_string_lossy().into_owned();
         assert!(
             name.starts_with("Hex Recording ") && name.ends_with(".mp4"),
@@ -329,8 +287,7 @@ mod tests {
         );
         assert_ne!(first, second);
         assert_eq!(std::fs::read(&second).unwrap(), b"movie");
-        std::fs::remove_dir_all(&folder).unwrap();
-        std::fs::remove_file(&source).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     fn wav(path: &Path, samples: &[i16]) {
@@ -345,6 +302,25 @@ mod tests {
             writer.write_sample(*sample).unwrap();
         }
         writer.finalize().unwrap();
+    }
+
+    #[test]
+    fn final_size_is_read_only_from_regular_files() {
+        let dir = std::env::temp_dir().join(format!("hex-recording-bytes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let movie = dir.join("recording.mp4");
+        std::fs::write(&movie, b"final").unwrap();
+        assert_eq!(final_file_bytes(&movie), Some(5));
+        assert_eq!(final_file_bytes(&dir), None);
+        assert_eq!(final_file_bytes(&dir.join("missing.mp4")), None);
+        #[cfg(unix)]
+        {
+            let link = dir.join("link.mp4");
+            std::os::unix::fs::symlink(&movie, &link).unwrap();
+            assert_eq!(final_file_bytes(&link), None);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -370,6 +346,7 @@ mod tests {
 
     #[test]
     fn computer_audio_under_minus_75_dbfs_is_silence() {
+        use super::sources::{COMPUTER_SILENCE, heard, louder_than};
         let dir = std::env::temp_dir().join(format!("hex-recording-level-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -391,6 +368,7 @@ mod tests {
 
     #[test]
     fn a_recording_keeps_the_microphone_it_heard_and_the_computer_audio_on_its_clock() {
+        use super::sources::{SourceFile, from_bundle_with};
         let bundle =
             std::env::temp_dir().join(format!("hex-recording-sound-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&bundle);
@@ -409,29 +387,32 @@ mod tests {
         .unwrap();
         // No microphone: the timeline padded it with silence.
         wav(&bundle.join("audio.wav"), &[0; 1600]);
-        let computer = Sound {
+        let computer = SourceFile {
             file: bundle.join("system.m4a"),
+            kind: SourceKind::System,
             offset_ms: -20,
         };
-        let sound = |bundle: &Path| sound_with(bundle, |_| true);
+        let sound = |bundle: &Path| from_bundle_with(bundle, |_| true);
         assert_eq!(sound(&bundle), [computer]);
         // Nothing played and no microphone: no sound, so the save is a copy
         // rather than a pass over the whole movie to mix silence in.
-        assert_eq!(sound_with(&bundle, |_| false), []);
+        assert_eq!(from_bundle_with(&bundle, |_| false), []);
         wav(&bundle.join("audio.wav"), &[0, 40, -40, 0]);
         // The microphone it heard still goes in, without the silent track.
         assert_eq!(
-            sound_with(&bundle, |_| false),
-            [Sound {
+            from_bundle_with(&bundle, |_| false),
+            [SourceFile {
                 file: bundle.join("audio.wav"),
+                kind: SourceKind::Mic,
                 offset_ms: -142,
             }]
         );
         let heard = sound(&bundle);
         assert_eq!(
             heard[0],
-            Sound {
+            SourceFile {
                 file: bundle.join("audio.wav"),
+                kind: SourceKind::Mic,
                 offset_ms: -142,
             }
         );
@@ -451,8 +432,9 @@ mod tests {
         let heard_hq = sound(&bundle);
         assert_eq!(
             heard_hq[0],
-            Sound {
+            SourceFile {
                 file: bundle.join("mic.wav"),
+                kind: SourceKind::Mic,
                 offset_ms: -142,
             }
         );
@@ -467,8 +449,9 @@ mod tests {
         wav(&hex_bundle.join("audio.wav"), &[0, 60, -60, 0]);
         assert_eq!(
             sound(&hex_bundle),
-            [Sound {
+            [SourceFile {
                 file: hex_bundle.join("audio.wav"),
+                kind: SourceKind::Mic,
                 offset_ms: -(fixture.video_offset_ms as i64),
             }]
         );

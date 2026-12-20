@@ -67,6 +67,7 @@ impl Feature {
             Self::GnomeAnnotate => "Annotate on GNOME",
             Self::AnnotatePointerScreen => "Record the screen under the pointer",
             Self::Screenshots => "Screenshots",
+            Self::ScreenRecording => "Screen recording",
             Self::AnnotateReplay => "Annotate last 15 seconds",
             Self::CapsLockDictation => "Caps Lock dictation",
             Self::OpenCodeInWsl => "OpenCode in WSL",
@@ -136,7 +137,12 @@ impl Feature {
             Self::NewSettingsWindow => "New settings window",
             Self::ToggleStopImmediately => "Stop immediately in Toggle mode",
             Self::MeetingExcludeDictation => "Leave dictation out of meetings",
+            Self::MeetingPause => "Pause meeting recordings",
+            Self::MeetingImportCli => "Import audio from the command line",
             Self::Translate => "Translate",
+            Self::WindowsProxySignIn => "Sign in to proxies with Windows",
+            Self::LocalOcr => "Read text from screen",
+            Self::KeyboardShortcuts => "Keyboard shortcuts",
         }
     }
 
@@ -427,11 +433,20 @@ impl Feature {
             Self::MeetingMicrophoneMute => {
                 "Adds a mute button to meeting recordings. Hex keeps recording the call's audio but leaves out your microphone until you unmute."
             }
+            Self::MeetingImportCli => {
+                "Adds hex meetings import, so scripts and Shortcuts can turn an audio file into a meeting, as Import audio… does."
+            }
+            Self::MeetingPause => {
+                "Adds Pause to the recording capsule. While paused, Hex leaves out your microphone and the call's audio, and Resume carries on in the same meeting."
+            }
             Self::MeetingAudioSource => {
                 "Record one app or one output device in meetings instead of all computer audio"
             }
             Self::MiddleMouseDictation => {
                 "Hold the middle mouse button for half a second to start dictating hands-free, and again to finish. Escape cancels"
+            }
+            Self::ScreenRecording => {
+                "Record an area, a window or an entire screen with optional audio"
             }
             Self::ScreenshotAutoClose => {
                 "Close each screenshot card in the corner by itself after five seconds, unless your pointer is on it"
@@ -453,7 +468,7 @@ impl Feature {
             }
             Self::MeetingShortcut => "Start or stop recording a meeting with a keyboard shortcut",
             Self::UnifiedCapture => {
-                "One capture bar for screenshots and recordings, a finer crosshair, Shift to annotate, and a Trash target for cards"
+                "One capture bar for screenshots and recordings, a finer crosshair, and Shift to annotate"
             }
             Self::ClassicIndicator => {
                 "Show Hex's classic slim red recording bar instead of the dot indicator"
@@ -519,6 +534,13 @@ impl Feature {
                 "While a meeting records, Hex leaves your microphone out of it while you dictate. The call's audio keeps recording."
             }
             Self::Translate => "Translate your speech into another language.",
+            Self::WindowsProxySignIn => {
+                "When your network's proxy asks for a sign-in, Hex signs in with your Windows account so model downloads get through."
+            }
+            Self::LocalOcr => {
+                "Read text from the focused window screenshot with local OCR and add it as dictation context"
+            }
+            Self::KeyboardShortcuts => "List available shortcuts. Requires New settings window.",
         }
     }
 }

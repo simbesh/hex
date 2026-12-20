@@ -123,9 +123,10 @@ by a Rune overlay's compositor on every OS, hand-tuned in HUD Lab.
 
 ## Spatial scale (4 pt base)
 
-Base 4 pt. Allowed steps: **2** (title to its description, row to row), **4, 8,
-12, 16, 24, 32, 48**. 6, 10, and 14 exist only as derived concentric capsule
-values and inside kit controls. The page has two edges on each side:
+Base 4 pt. Allowed steps: **2** (title to its description, row to row), **4, 6,
+8, 10, 12, 16, 24, 32, 48**. Use 6 and 10 pt for intermediate gaps and padding.
+Reserve 14 pt for derived concentric capsule values and kit controls.
+The page has two edges on each side:
 the pane title, toolbar actions, cards and fields sit 16 pt into the
 panel. Section headings, row icons and controls sit 32 pt in. A heading
 with an action uses that same inset at both ends. A fold button or chip
@@ -180,7 +181,8 @@ the inner shape is free and takes its component's own token.
 | Capsule chip, inset 4 | 10 | `radius.xl` | `14 - 4` (compile-time assert) |
 | Capsule row, inset 6 | 8 | `radius.lg` | `14 - 6` (compile-time assert) |
 | Capsule push button, inset 8 | 6 | `radius.md` | `14 - 8` (compile-time assert) |
-| Dot, knob, switch | `h / 2` | pill | |
+| Switch track, thumb | 4, 2 | `Switch::web()` | 24 × 16 track, 12 × 12 thumb inset 2 pt |
+| Dot, knob | `h / 2` | pill | |
 
 Agent prompts have the same icon size, title weight and text column as the
 settings above them. Each is a two-line row. Its hover sits 4 pt inside the
