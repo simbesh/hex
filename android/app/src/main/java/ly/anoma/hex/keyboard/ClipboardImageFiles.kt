@@ -7,11 +7,14 @@ import android.content.Context
 import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
@@ -63,13 +66,16 @@ internal object ClipboardImageFiles {
         }
     }
 
-    fun thumbnail(edge: Int, open: () -> InputStream?): Pair<String, Bitmap>? {
+    fun thumbnail(edge: Int, square: Boolean = false, open: () -> InputStream?): Pair<String, Bitmap>? {
         val (mimeType, width, height) = bounds(open) ?: return null
-        var sample = 1
-        val maxSide = maxOf(width, height)
-        while (maxSide / sample > edge * 2) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bitmap = open()?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+        val region = if (square && width != height) squareRegion(edge, open) else null
+        // Some formats only support full-frame decoding. Bound that decode just as for history tiles.
+        val decoded = region ?: open()?.use { BitmapFactory.decodeStream(it, null, options(maxOf(width, height), edge)) }
+            ?: return null
+        val bitmap = if (square && decoded.width != decoded.height) {
+            val side = minOf(decoded.width, decoded.height)
+            Bitmap.createBitmap(decoded, 0, 0, side, side).also { decoded.recycle() }
+        } else decoded
         val longest = maxOf(bitmap.width, bitmap.height)
         if (longest <= edge) return mimeType to bitmap
         val scale = edge.toFloat() / longest
@@ -77,6 +83,26 @@ internal object ClipboardImageFiles {
             (bitmap.height * scale).toInt().coerceAtLeast(1), true)
         bitmap.recycle()
         return mimeType to thumbnail
+    }
+
+    // Sample the short side without decoding the entire length of a scrolling screenshot.
+    private fun squareRegion(edge: Int, open: () -> InputStream?): Bitmap? = try {
+        open()?.use { input ->
+            val decoder = BitmapRegionDecoder.newInstance(input) ?: return@use null
+            try {
+                val side = minOf(decoder.width, decoder.height)
+                decoder.decodeRegion(Rect(0, 0, side, side), options(side, edge))
+            } finally {
+                decoder.recycle()
+            }
+        }
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun options(side: Int, edge: Int) = BitmapFactory.Options().apply {
+        inSampleSize = 1
+        while (side / inSampleSize > edge * 2) inSampleSize *= 2
     }
 
     private data class Bounds(val mimeType: String, val width: Int, val height: Int)
