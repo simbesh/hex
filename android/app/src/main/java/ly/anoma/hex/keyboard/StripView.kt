@@ -617,7 +617,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 background = pressable(android.graphics.Color.TRANSPARENT)
             }, LayoutParams(pill, pill, Gravity.CENTER))
             addView(iconView, LayoutParams(dp(19), dp(19), Gravity.CENTER))
-            addView(thumbnail, LayoutParams(dp(32), dp(26), Gravity.CENTER))
+            addView(thumbnail, LayoutParams(dp(26), dp(26), Gravity.CENTER))
             val textWidth = if (wideText) LayoutParams.MATCH_PARENT else dp(50)
             addView(excerpt, LayoutParams(textWidth, dp(26), Gravity.CENTER).apply {
                 if (wideText) {

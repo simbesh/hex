@@ -99,9 +99,11 @@ read access to the local **Screenshots** folder. The picker starts in
 **DCIM/Screenshots** on Samsung and **Pictures/Screenshots** elsewhere.
 If your phone saves screenshots elsewhere, select that folder instead.
 
-Take a screenshot, then tap its thumbnail on the Hex keyboard in an app
-that accepts images. Hold the thumbnail to hide it. A newer copy takes
-priority. Hex checks for new PNG, JPEG and WebP files with names starting
+Take a screenshot. The Hex keyboard shows a square from the top of a tall
+image or the left of a wide one. Tap the thumbnail to paste the full image
+in an app that accepts images. Hold it to hide it. A newer copy takes priority.
+
+Hex checks for new PNG, JPEG and WebP files with names starting
 with `Screenshot` in the selected folder when Android reports media changes
 and when the keyboard opens. It skips files from before setup or more than
 five minutes old, and hides previews in password fields.

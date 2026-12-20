@@ -252,3 +252,13 @@ used unchanged; this fork installs or starts no VPN.
   A separate build of the upstream desktop code at `7aed8730` reproduced both
   findings at the same coordinates. Neither the animation nor its test
   thresholds were changed here.
+
+## Keyboard image previews (2026-12-20)
+
+- All 634 Android debug unit tests passed and the ARM64 debug APK built.
+- On an Android 16 emulator, decoded synthetic PNG, JPEG and WebP images
+  at 501×6001, 6001×501, 200×200, 30×60 and 240×239. Each had a green
+  square at the top left with a blue upper-left quarter and red outside.
+  With a 100 px limit, the strip returned a 100×100 square (30×30 for
+  the small image). All four quadrant samples matched the expected colors.
+  History thumbnails retained the far red end of both long images.

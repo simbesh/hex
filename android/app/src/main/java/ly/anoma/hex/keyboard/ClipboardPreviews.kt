@@ -80,7 +80,7 @@ internal class ClipboardPreviews(context: Context, private val clipboard: Clipbo
         loading = scope.launch {
             val image = uri?.let {
                 withContext(decoder) {
-                    runCatching { ClipboardImageFiles.thumbnail(edge) { resolver.openInputStream(uri) } }.getOrNull()
+                    runCatching { ClipboardImageFiles.thumbnail(edge, square = true) { resolver.openInputStream(uri) } }.getOrNull()
                         ?.let { (type, thumbnail) -> ClipboardPreview.Image(next.copiedAt, uri, type, thumbnail) }
                 }
             }
