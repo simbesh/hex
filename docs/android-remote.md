@@ -99,8 +99,8 @@ read access to the local **Screenshots** folder. The picker starts in
 **DCIM/Screenshots** on Samsung and **Pictures/Screenshots** elsewhere.
 If your phone saves screenshots elsewhere, select that folder instead.
 
-Take a screenshot. The Hex keyboard shows a square from the top of a tall
-image or the left of a wide one. Tap the thumbnail to paste the full image
+Take a screenshot. The Hex keyboard shows a square cropped from the center
+of the image. Tap the thumbnail to paste the full image
 in an app that accepts images. Hold it to hide it. A newer copy takes priority.
 
 Hex checks for new PNG, JPEG and WebP files with names starting

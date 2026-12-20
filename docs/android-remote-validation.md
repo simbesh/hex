@@ -262,3 +262,14 @@ used unchanged; this fork installs or starts no VPN.
   With a 100 px limit, the strip returned a 100×100 square (30×30 for
   the small image). All four quadrant samples matched the expected colors.
   History thumbnails retained the far red end of both long images.
+
+## Centered keyboard previews (2026-12-20)
+
+- All 634 Android debug unit tests passed and the ARM64 debug APK built.
+- Repeated the five image sizes above in PNG, JPEG and WebP with the
+  green square centered. Both region decoding and the full-frame fallback
+  produced square previews with the expected colors in all four quadrants.
+  History previews retained the ends of the long images.
+- On an Android 16 emulator, the keyboard showed the center of a 400×4000
+  image in light mode and a 4000×400 image in dark mode. Tapping each
+  preview delivered the original dimensions to the receiving editor.

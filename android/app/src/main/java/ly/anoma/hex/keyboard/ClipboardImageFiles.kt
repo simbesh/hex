@@ -73,8 +73,8 @@ internal object ClipboardImageFiles {
         val decoded = region ?: open()?.use { BitmapFactory.decodeStream(it, null, options(maxOf(width, height), edge)) }
             ?: return null
         val bitmap = if (square && decoded.width != decoded.height) {
-            val side = minOf(decoded.width, decoded.height)
-            Bitmap.createBitmap(decoded, 0, 0, side, side).also { decoded.recycle() }
+            val crop = centeredSquare(decoded.width, decoded.height)
+            Bitmap.createBitmap(decoded, crop.left, crop.top, crop.width(), crop.height()).also { decoded.recycle() }
         } else decoded
         val longest = maxOf(bitmap.width, bitmap.height)
         if (longest <= edge) return mimeType to bitmap
@@ -85,13 +85,20 @@ internal object ClipboardImageFiles {
         return mimeType to thumbnail
     }
 
+    private fun centeredSquare(width: Int, height: Int): Rect {
+        val side = minOf(width, height)
+        val left = (width - side) / 2
+        val top = (height - side) / 2
+        return Rect(left, top, left + side, top + side)
+    }
+
     // Sample the short side without decoding the entire length of a scrolling screenshot.
     private fun squareRegion(edge: Int, open: () -> InputStream?): Bitmap? = try {
         open()?.use { input ->
             val decoder = BitmapRegionDecoder.newInstance(input) ?: return@use null
             try {
-                val side = minOf(decoder.width, decoder.height)
-                decoder.decodeRegion(Rect(0, 0, side, side), options(side, edge))
+                val crop = centeredSquare(decoder.width, decoder.height)
+                decoder.decodeRegion(crop, options(crop.width(), edge))
             } finally {
                 decoder.recycle()
             }
