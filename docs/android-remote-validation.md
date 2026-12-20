@@ -273,3 +273,15 @@ used unchanged; this fork installs or starts no VPN.
 - On an Android 16 emulator, the keyboard showed the center of a 400×4000
   image in light mode and a 4000×400 image in dark mode. Tapping each
   preview delivered the original dimensions to the receiving editor.
+
+## Clipboard history grid (2026-12-20)
+
+- All 637 Android debug unit tests passed. The new tests cover mixed clips,
+  pinned order, empty history and narrow, phone and tablet widths. The ARM64
+  debug APK built and its signing certificate matched the fork certificate.
+- On an Android 16 emulator at 384 dp wide, the keyboard displayed three
+  full rows of four images. Checked light and dark themes, mixed rows,
+  clipped text, scrolling and alignment of an incomplete final row.
+- With synthetic clips, verified text paste and full-size image paste,
+  Pin, Unpin, Delete, Cancel and Clear with pinned items. Holding a tile
+  in the bottom row brought its actions into view.

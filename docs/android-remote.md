@@ -115,6 +115,16 @@ only retains images in its history if both **Clipboard history** and
 Turning the lab off stops watching and releases the folder permission.
 It leaves the original files in place.
 
+## Browse clipboard history
+
+With **Clipboard history** enabled, open **Clipboard** from the keyboard.
+The grid adapts to the keyboard width. On a typical phone, a row fits four
+images, two text clips, or a mix of both. Images show a center crop and
+text previews show up to three lines. Tap a tile to paste the full item.
+
+Hold a tile to pin, unpin or delete it. Pinned clips appear first with a
+pin icon. **Clear** asks for confirmation and keeps pinned clips.
+
 ## Sync the phone clipboard to the desktop
 
 On a Wayland Linux desktop, enable **Labs → Remote devices** and **Labs →
