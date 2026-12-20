@@ -2,8 +2,7 @@
 //! native speaker. Terms: dictation is "ditado", vocabulary "vocabulário",
 //! replacements "substituições", and meetings "reuniões".
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::{collections::HashMap, sync::OnceLock};
 
 use super::screenshots::{Language, merged};
 

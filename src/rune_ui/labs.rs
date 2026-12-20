@@ -1246,13 +1246,7 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
         return None;
     }
     match entry.lab {
-        Lab::Feature(Feature::RemoteDevices) => Some(controls::button(
-            p,
-            "remote-manage",
-            tr("Manage devices…"),
-            controls::ButtonKind::Secondary,
-            |ui, _| super::remote_devices::open(ui),
-        )),
+        Lab::Feature(Feature::RemoteDevices) => Some(super::remote_devices::manage_button(p)),
         Lab::Feature(Feature::UnloadIdle) => Some(
             row()
                 .key("unload-after")

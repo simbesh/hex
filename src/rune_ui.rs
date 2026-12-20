@@ -1,13 +1,8 @@
-//! Hex's window on every OS, on Rune.
-//!
-//! The window talks to a host in the same process: on Linux the dictation
-//! host beside it (`linux_host`); on Windows and macOS the runtime thread
-//! `windows_rune` or `macos_rune` starts (`windows_host`, `macos_host`).
-//! Either way it saves `settings.json` through the host, which adopts it,
-//! and sends the same requests for listening, shortcuts, models, and
-//! updates. `platform::Capabilities` decides which panes and rows each OS
-//! shows. Everything is drawn with `rune-kit`'s components in OpenCode's
-//! design language (`rune-theme-opencode`); see `docs/design-system.md`.
+//! Hex's Rune window uses the in-process host for settings and service requests.
+//! Linux runs dictation beside the window. Windows and macOS start a runtime
+//! thread in `windows_rune` or `macos_rune`. The host modules expose each OS's
+//! panes and rows through `platform::Capabilities`. See `docs/design-system.md`
+//! for Rune Kit and OpenCode theme conventions.
 
 // Keep the shipping expressions at the call sites. Only a local inspector
 // build carries the per-frame overrides.

@@ -49,19 +49,10 @@ pub(super) const SCENES: &[Scene] = &[
     }),
     ("portal", |ui| *ui = portal_fixture()),
     ("linux-local-update", |ui| {
-        *ui = portal_fixture();
-        ui.build_preview = Some(BuildKind::Local {
-            version: "3.6.1",
-            commit: Some("0123456789abcdef0123456789abcdef01234567"),
-        });
+        *ui = base_fixtures::local_update(false)
     }),
     ("linux-local-update-started", |ui| {
-        *ui = portal_fixture();
-        ui.build_preview = Some(BuildKind::Local {
-            version: "3.6.1",
-            commit: Some("0123456789abcdef0123456789abcdef01234567"),
-        });
-        ui.update_asked = true;
+        *ui = base_fixtures::local_update(true)
     }),
     ("portal-mouse", |ui| {
         *ui = portal_fixture();

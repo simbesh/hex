@@ -2,8 +2,7 @@
 //! Terms: dictation is "dictée", shortcut "raccourci", vocabulary
 //! "vocabulaire", Settings "Réglages", and meetings "réunions".
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::{collections::HashMap, sync::OnceLock};
 
 use super::screenshots::{Language, merged};
 

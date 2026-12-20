@@ -454,11 +454,8 @@ impl Profiles {
     /// Safe read-only summary for a paired device; no prompts, rules or vocabulary contents.
     pub(crate) fn remote_summary(&self, context: &ContextSnapshot) -> (String, bool, usize) {
         let profile = self.select(context);
-        (
-            profile.name.clone(),
-            profile.ai_enabled,
-            profile.transformations.len(),
-        )
+        let count = profile.transformations.len();
+        (profile.name.clone(), profile.ai_enabled, count)
     }
 
     /// The saved mode named `name`, whether or not it matches an app: every

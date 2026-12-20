@@ -72,6 +72,16 @@ struct Invitation {
     pixels: Pixels,
 }
 
+pub(super) fn manage_button(p: Paint) -> El {
+    button(
+        p,
+        "remote-manage",
+        tr("Manage devices…"),
+        ButtonKind::Secondary,
+        |ui, _| open(ui),
+    )
+}
+
 pub(super) fn open(ui: &mut Ui) {
     if !ui.settings.labs.remote_devices {
         return;
