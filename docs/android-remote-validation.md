@@ -285,3 +285,36 @@ used unchanged; this fork installs or starts no VPN.
 - With synthetic clips, verified text paste and full-size image paste,
   Pin, Unpin, Delete, Cancel and Clear with pinned items. Holding a tile
   in the bottom row brought its actions into view.
+
+## Upstream refresh (2026-12-21)
+
+- Integrated 59 anomalyco commits through `e8393fe6` (desktop 3.9.1,
+  Android 0.2.4, base code 7). Carl's head stayed at `d835df52`. The
+  [maintenance check](fork-maintenance.md) found no new remote patches.
+  Both disposable Git history tests passed.
+- Kept the remote device strings in the new translation table and included
+  both clipboard reception and recording options in platform parity checks.
+  Fixed two imported test fixtures for ambiguous meeting prefixes and
+  recording metadata. No pairing or protocol migration was necessary.
+- Linux build and strict Clippy passed. Reviewed 195 changed or new UI
+  snapshots across light and dark themes, including remote device details,
+  the fork footer and the new recording editor. All 110 site tests passed.
+- All 641 Android debug unit tests passed. ARM64 and x86_64 APKs built.
+  Verified the ARM64 package, label, ABI and certificate against the previous
+  release. The fork release workflow passed actionlint.
+- An isolated service rejected unauthenticated and revoked tokens and
+  returned read-only settings to paired clients. Progress, plain and timed
+  fixture responses finished while the metadata lock was held. Last use
+  advanced after unlocking and stayed unchanged on settings reads and errors.
+- Paired a read-only Android 16 emulator through the real pairing form with a
+  timestamped name and Android platform. It showed the loaded model and
+  3.9.1 server, then transcribed injected fixture audio with local fallback
+  disabled. Verified the transcript and attribution on the home screen and
+  the last-used timestamp on the server. Revoked test pairings and stopped
+  the emulator. No physical microphone or audible playback was used.
+- All 1,682 selected desktop tests passed, covering Rune UI, remote and
+  local APIs, Labs, settings, translations, meetings, dictation processing
+  and screen recording. The previously failing onboarding motion check
+  passed with upstream's updated allowance. A separate 99-test run passed
+  for Linux dictation and paste, listener wake-up, vocabulary, transcription
+  service and local OCR.

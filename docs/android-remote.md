@@ -172,17 +172,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Fork versions and automated releases
 
 The default Android version fields track the imported upstream Android version
-(currently `0.2.3`, at the base in `docs/remote-upstream.json`). Remote debug
+(currently `0.2.4`, at the base in `docs/remote-upstream.json`). Remote debug
 APKs append `+simbesh.<build>` to that version. `hexForkBuild` supplies both the
 suffix and Android's increasing version code; local builds default to 8.
-For example, `-PhexForkBuild=8` builds `0.2.3+simbesh.8`, which can update the
-older `0.2.4` APK because its internal code was 7. Never lower the internal
-code when importing a new upstream version.
+Build 8 is for local testing only. Published upgrades must use a code above
+every previously shipped build, even when the upstream version changes.
 
 The **Android fork release** workflow publishes an ARM64 development APK and
 `SHA256SUMS` to this fork's GitHub Releases after Android-related changes merge
 into `dev`. It can also be run manually on `dev`. Releases are marked as
-prereleases, with tags such as `android-v0.2.3+simbesh.8`. The workflow's run
+prereleases, with tags such as `android-v<version>+simbesh.<build>`. The workflow's run
 number plus 7 supplies the build number; retain the workflow identity and this
 offset so codes stay increasing. Failed runs may leave gaps. Reruns never
 overwrite a published release; use a new manual run for another build.
