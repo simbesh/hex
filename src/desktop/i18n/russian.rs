@@ -2,8 +2,7 @@
 //! Terms: dictation is "диктовка", shortcut "сочетание клавиш", Settings
 //! "Настройки", meetings "встречи", and vocabulary "словарь".
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::{collections::HashMap, sync::OnceLock};
 
 use super::screenshots::{Language, merged};
 
@@ -1130,6 +1129,7 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Quiet", "Тихий"),
     ("Record 5s", "Записать 5 с"),
     ("Reset", "Сбросить"),
+    ("Reset to {}", "Вернуть {}"),
     ("Robot", "Робот"),
     ("Room", "Комната"),
     ("Room tone", "Фоновый шум комнаты"),

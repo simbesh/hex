@@ -2,8 +2,7 @@
 //! native speaker. Terms: dictation is "ditado", vocabulary "vocabulário",
 //! replacements "substituições", and meetings "reuniões".
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::{collections::HashMap, sync::OnceLock};
 
 use super::screenshots::{Language, merged};
 
@@ -1139,6 +1138,7 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     ("Quiet", "Baixo"),
     ("Record 5s", "Gravar 5 s"),
     ("Reset", "Redefinir"),
+    ("Reset to {}", "Restaurar {}"),
     ("Robot", "Robô"),
     ("Room", "Sala"),
     ("Room tone", "Som ambiente"),

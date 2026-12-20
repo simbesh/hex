@@ -102,3 +102,13 @@ pub(in crate::rune_ui) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
     });
     ui
 }
+
+pub(super) fn local_update(started: bool) -> Ui {
+    let mut ui = portal_fixture();
+    ui.build_preview = Some(BuildKind::Local {
+        version: "3.6.1",
+        commit: Some("0123456789abcdef0123456789abcdef01234567"),
+    });
+    ui.update_asked = started;
+    ui
+}

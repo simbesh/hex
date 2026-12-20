@@ -6,6 +6,7 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use super::Shot;
 use crate::app_settings::{ExportSize, RecordingQuality};
@@ -53,6 +54,16 @@ pub(crate) enum Grip {
     Playhead,
 }
 
+/// A durable movie exported from this recording, keyed by its edit state.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct SavedMovie {
+    pub(super) path: PathBuf,
+    pub(super) trim: Option<[u64; 2]>,
+    pub(super) shrink: Option<Shrink>,
+}
+
+pub(super) type SavedMovies = Arc<Mutex<Vec<SavedMovie>>>;
+
 /// A recording open in the editor.
 pub(crate) struct Clip {
     pub(crate) movie: PathBuf,
@@ -86,6 +97,22 @@ pub(crate) struct Clip {
     /// unknown), for the export's estimate.
     pub(crate) bytes: u64,
     pub(crate) pixels: [u32; 2],
+    /// Nominal movie rate until the player reports its frame duration.
+    #[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+    pub(super) probe_fps: Option<u32>,
+    /// Keep temporary media alive until after the player drops.
+    pub(super) guard: Option<std::sync::Arc<dyn Send + Sync>>,
+    /// A card has neither a probe nor private sources until the filmstrip arrives.
+    #[cfg(target_os = "macos")]
+    pub(super) sources: Option<Arc<crate::screenshots::recording::Sources>>,
+    #[cfg(target_os = "macos")]
+    pub(super) audio_tracks: Option<u32>,
+    /// Closing, replacing and scrubbing all pause through Clip. The editor
+    /// owns the output; keeping a clip alive must not extend its lifetime.
+    #[cfg(target_os = "macos")]
+    pub(super) preview: std::sync::Weak<super::recording::audio::RecordingAudio>,
+    /// Durable exports already written for this open recording.
+    pub(super) saved_movies: SavedMovies,
 }
 
 impl Clip {
@@ -112,7 +139,28 @@ impl Clip {
             moved: false,
             bytes: 0,
             pixels: [0, 0],
+            #[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+            probe_fps: None,
+            guard: None,
+            #[cfg(target_os = "macos")]
+            sources: None,
+            #[cfg(target_os = "macos")]
+            audio_tracks: None,
+            #[cfg(target_os = "macos")]
+            preview: std::sync::Weak::new(),
+            saved_movies: Arc::new(Mutex::new(Vec::new())),
         }
+    }
+
+    /// Hold the source even while the decoder is probing it. On failure
+    /// there is no clip to inherit the lease, so it drops here.
+    pub(super) fn decode_with_guard(
+        guard: Option<std::sync::Arc<dyn Send + Sync>>,
+        decode: impl FnOnce() -> anyhow::Result<Self>,
+    ) -> anyhow::Result<Self> {
+        let mut clip = decode()?;
+        clip.guard = guard;
+        Ok(clip)
     }
 
     /// The frame above the filmstrip. Prefers the full-resolution `poster`
@@ -159,10 +207,41 @@ impl Clip {
         }
         loaded.poster = poster;
         loaded.player = self.player.take();
+        loaded.guard = self.guard.take().or(loaded.guard);
+        #[cfg(target_os = "macos")]
+        {
+            loaded.preview = std::mem::take(&mut self.preview);
+            loaded.sources = loaded.sources.or_else(|| self.sources.take());
+        }
+        loaded.saved_movies = self.saved_movies.clone();
         loaded.live = self.live;
         loaded.moved = self.moved;
         loaded.playing = self.playing;
         loaded.at_ms = self.at_ms.min(loaded.duration_ms);
+        if self.movie == loaded.movie && loaded.duration_ms > 0 {
+            #[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+            {
+                loaded.probe_fps = loaded.probe_fps.or(self.probe_fps);
+            }
+            loaded.holding = self.holding;
+            if self.trimmed() {
+                // Legacy handles keep 500 ms, but a v15 selection may already
+                // be shorter. An untouched out point follows the real duration.
+                let [start, end] = self.trim;
+                let min = end
+                    .saturating_sub(start)
+                    .clamp(1, MIN_SPAN_MS)
+                    .min(loaded.duration_ms);
+                let start = start.min(loaded.duration_ms - min);
+                let end = if end == self.duration_ms {
+                    loaded.duration_ms
+                } else {
+                    end.clamp(start + min, loaded.duration_ms)
+                };
+                loaded.trim = [start, end];
+                loaded.at_ms = loaded.at_ms.clamp(start, end);
+            }
+        }
         loaded.shown = loaded.frame_at(loaded.at_ms);
         *self = loaded;
     }
@@ -243,6 +322,10 @@ impl Clip {
 
     pub(crate) fn pause(&mut self) {
         self.playing = false;
+        #[cfg(target_os = "macos")]
+        if let Some(preview) = self.preview.upgrade() {
+            preview.pause();
+        }
         if let Some(player) = &self.player {
             player.pause();
         }
@@ -424,6 +507,12 @@ pub(crate) fn recorded(bundle: &std::path::Path) -> anyhow::Result<(PathBuf, Vec
 #[cfg(target_os = "macos")]
 pub(super) fn load(movie: PathBuf, words: Vec<Word>) -> anyhow::Result<Clip> {
     use scrawl_capture::helper::{self, FrameTimes};
+    // Acquire the independent reader lease before the slower filmstrip decode.
+    let sources = if crate::labs::screenshots() && crate::app_settings::screen_recording_on() {
+        crate::screenshots::recording::lookup(&movie)
+    } else {
+        None
+    };
     let probe = helper::probe(&movie)?;
     let duration_ms = probe.duration_ms.max(1);
     let bytes = std::fs::metadata(&movie).map_or(0, |meta| meta.len());
@@ -485,6 +574,10 @@ pub(super) fn load(movie: PathBuf, words: Vec<Word>) -> anyhow::Result<Clip> {
             decode_shot(frame, scale).ok()
         });
     let mut clip = Clip::new(movie, duration_ms, frames, words);
+    clip.probe_fps =
+        (probe.fps.is_finite() && probe.fps > 0.0).then(|| probe.fps.round().max(1.0) as u32);
+    clip.sources = sources;
+    clip.audio_tracks = Some(probe.audio_tracks);
     clip.poster = poster;
     clip.bytes = bytes;
     clip.pixels = [probe.width, probe.height];
