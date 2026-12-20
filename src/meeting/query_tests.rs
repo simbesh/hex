@@ -481,7 +481,10 @@ fn looking_up_one_meeting_loads_only_its_candidates() {
     // Earlier lookups stay cached rather than reloading.
     assert!(Arc::ptr_eq(&weekly, &library.meeting(WEEKLY).unwrap()));
 
-    let ambiguous = library.meeting("179000").unwrap_err().to_string();
+    let Err(ambiguous) = library.meeting("179000") else {
+        panic!("ambiguous prefix resolved to one meeting");
+    };
+    let ambiguous = ambiguous.to_string();
     assert!(ambiguous.contains("matches 3 meetings"), "{ambiguous}");
 }
 
