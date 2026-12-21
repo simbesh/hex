@@ -1,10 +1,69 @@
 # Hex
 
-> **Unofficial Hex Remote fork.** Tracks upstream Hex and adds Android dictation
-> through a paired computer using Carl Assmann's remote protocol. It works with
-> your existing LAN, VPN or HTTPS proxy; no VPN is bundled or required.
-> See [setup, builds and fork maintenance](docs/android-remote.md).
-> The upstream downloads below do **not** include these fork changes.
+## What this fork adds
+
+**Hex Remote** is an unofficial fork of [Hex](https://github.com/anomalyco/hex).
+Dictate on Android using your computer’s speech model, or use the keyboard
+features below without pairing a computer.
+
+**[Download the signed ARM64 development APK](https://github.com/simbesh/hex/releases)** ·
+[Setup and build guide](docs/android-remote.md) ·
+[Fork maintenance](docs/fork-maintenance.md)
+
+Hex Remote installs alongside Hex and Hex Preview. For desktop features,
+build this fork from source. The upstream downloads below omit these changes.
+
+### Phone and desktop
+
+- **Remote dictation.** Record from the Android keyboard, home screen or Quick
+  Settings. Your phone sends the finished recording to your computer, which
+  applies its model, language, vocabulary and output rules. If transcription
+  fails, the phone can fall back to its local model. You can turn fallback off.
+- **Pairing.** Open **Labs → Remote devices** on desktop
+  and **Labs → Transcribe with a computer** on Android. Pair by QR code or
+  one-time code over your LAN, VPN or HTTPS proxy using
+  [Carl Assmann’s protocol](https://github.com/carlassmann/hex). No VPN is required.
+- **Device management.** Check your computer’s model and settings from Android.
+  On desktop, see each device’s name, platform and time of last successful
+  dictation, or revoke its access. You can also pair, list and revoke devices
+  with `hex remote`.
+- **Clipboard sync to Linux.** With Hex as your default Android keyboard,
+  opt in on both devices to send newly copied text to your Wayland clipboard.
+  A desktop notification confirms receipt without showing the text. Sync works
+  even when remote dictation is off.
+- **Long dictations.** When you enable OpenCode cleanup, Hex rewrites long
+  transcripts in sections. If one section fails, only that section keeps its
+  original wording.
+
+### Android keyboard and Labs
+
+- **Quick paste.** Tap a text or image preview beside word suggestions to
+  paste it. Password fields keep the Paste button and hide previews.
+- **Clipboard history.** Browse text and images in a grid that survives
+  restarts. Keep 20, 50 or 100 recent clips and pin up to 20 more. Clearing
+  history keeps your pins.
+- **Screenshot paste.** Choose a screenshots folder to copy new screenshots
+  to the Android clipboard. Tap a thumbnail to paste the full image into
+  apps that accept images.
+- **Optional [Gboard typing engine](docs/android-gboard.md).** Import a
+  supported ARM64 Gboard APK for English tap suggestions, autocorrect, swipe
+  typing and next-word predictions. It respects your swear-word preference
+  and learns locally. You can clear that learning anytime. Hex stays the default.
+- **Push-to-talk delay.** Choose how long to hold the Hex logo before recording
+  starts (100–350 ms). A quick tap starts hands-free dictation.
+- **Labs search.** Filter settings by name, description or section.
+
+### Fork updates
+
+Hex Remote checks this fork’s releases automatically or on demand. Update
+notices appear on the app’s home screen and on the keyboard
+outside password fields. Download the APK in your browser and confirm the
+update in Android. Each release includes a SHA-256 checksum.
+
+The desktop sidebar links to this fork. On local Linux builds, click the
+version to start an update if you’ve installed `hex-desktop-update.service`.
+
+---
 
 <a href="https://opencode.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="https://opencode.ai/brand/badges/opencode-built-with-g-dark-20.svg"><img alt="Built with OpenCode" src="https://opencode.ai/brand/badges/opencode-built-with-g-light-20.svg" height="20" /></picture></a>
 
