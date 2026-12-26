@@ -142,6 +142,7 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Dictation HUD", "Dictatie-HUD"),
     ("Call recording", "Gesprekken opnemen"),
     ("Check for updates", "Zoek naar updates"),
+    ("Update check started", "Zoeken naar updates gestart"),
     ("Checking for updates…", "Zoeken naar updates…"),
     ("Start listening when Hex opens", "Beginnen met luisteren wanneer Hex opent"),
     ("Say a phrase to open apps and websites or press keys", "Zeg een zin om apps en websites te openen of toetsen in te drukken"),

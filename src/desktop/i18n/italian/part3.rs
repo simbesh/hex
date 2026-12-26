@@ -142,6 +142,7 @@ pub(super) const TRANSLATIONS: &[(&str, &str)] = &[
     ("Dictation HUD", "Indicatore di dettatura"),
     ("Call recording", "Registrazione delle chiamate"),
     ("Check for updates", "Controlla aggiornamenti"),
+    ("Update check started", "Ricerca aggiornamenti avviata"),
     ("Checking for updates…", "Ricerca aggiornamenti…"),
     ("Start listening when Hex opens", "Inizia ad ascoltare all'apertura di Hex"),
     ("Say a phrase to open apps and websites or press keys", "Pronuncia una frase per aprire app e siti web o premere tasti"),
