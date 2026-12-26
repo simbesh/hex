@@ -2705,18 +2705,20 @@ fn history_search_without_matches_says_so() {
         .reload(rt.state.settings.labs.history_stats);
     rt.invalidate();
     settle(&mut rt);
-    assert!(texts(&rt).iter().all(|text| text != "No dictations match"));
+    let (no_matches, empty) = if cfg!(hex_capture) {
+        ("No matching items", "Nothing here yet")
+    } else {
+        ("No dictations match", "No dictations retained yet")
+    };
+    assert!(texts(&rt).iter().all(|text| text != no_matches));
     tap(&mut rt, "history-search");
     rt.paste("zebra");
     settle(&mut rt);
     assert!(rt.state.history.entries.is_empty());
     let texts = texts(&rt);
-    assert!(texts.iter().any(|text| text == "No dictations match"));
-    assert!(
-        texts
-            .iter()
-            .all(|text| text != "No dictations retained yet")
-    );
+    assert!(texts.iter().any(|text| text == no_matches));
+    assert!(texts.iter().any(|text| text == "Try another search"));
+    assert!(texts.iter().all(|text| text != empty));
     let _ = std::fs::remove_dir_all(&directory);
 }
 
