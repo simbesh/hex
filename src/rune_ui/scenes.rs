@@ -8,7 +8,7 @@ mod base_fixtures;
 mod knobs_preview;
 mod lab_fixtures;
 mod refined_nav;
-pub(super) use self::base_fixtures::{fixture, mac_fixture, portal_fixture};
+pub(super) use self::base_fixtures::{fixture, mac_fixture, portal_fixture, staged_update};
 use find_popover::sidebar::scene as sidebar_search;
 use lab_fixtures::{auto_languages, backup_microphone_lab, labs_with_some_on};
 use lab_fixtures::{settings_current, settings_ready, settings_window};
@@ -1429,30 +1429,6 @@ fn unified_history(ui: &mut Ui) {
     ui.history.reload(ui.settings.labs.history_stats);
     ui.captures = captures::CapturesPane::fixture();
     ui.pane = Pane::History;
-}
-
-pub(super) fn staged_update(hold: Option<sidebar_update::MeetingHold>) -> Ui {
-    let mut ui = mac_fixture();
-    ui.restart_hold = hold;
-    if hold.is_some() {
-        ui.settings.labs.modes_editor = true;
-        #[cfg(hex_capture)]
-        {
-            ui.platform.scrawl = Some(platform::ScrawlView::preview());
-        }
-    }
-    if let Some(view) = &mut ui.view {
-        view.update_status = DesktopUpdateStatus::ReadyToRestart;
-        view.update_notes = hold.map(|_| crate::desktop::host::UpdateNotes {
-            items: vec![
-                "Improve keyboard navigation".into(),
-                "Fix shortcut labels".into(),
-                "Update translations".into(),
-            ],
-            url: "https://anoma.ly/hex/dev".into(),
-        });
-    }
-    ui
 }
 
 /// Meetings › Settings with Summaries set to OpenCode, a model saved, and
