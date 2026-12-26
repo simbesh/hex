@@ -1086,7 +1086,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 23] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 24] {
         let Self {
             os: _,
             meetings,
