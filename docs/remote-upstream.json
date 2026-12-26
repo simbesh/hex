@@ -1,13 +1,13 @@
 {
   "upstream": "https://github.com/anomalyco/hex",
-  "upstreamBase": "e8393fe68e734dcf801d2290cc7f8949717fa79e",
+  "upstreamBase": "bac78fb19ca08fd71068f5750e36e042e7acfe3f",
   "carl": "https://github.com/carlassmann/hex",
   "carlBaseline": "d835df5203758b0f78483c36df3d421f149c4c99",
   "carlServerCommit": "87c53a3b9b2cb887072a2b248a6ff8da0342ddd3",
   "importedAs": "46037523585030da27cc91fd60448a890ec055f5",
-  "inspectedOn": "2026-12-21",
+  "inspectedOn": "2026-12-26",
   "protocol": "POST /pair; POST /remote/dictations?progress=1; NDJSON stage=done/failed",
-  "notes": "Merged 59 anomalyco commits through e8393fe6. Desktop 3.9.1, Android 0.2.4 (7). Pairings and remote wire format unchanged. Carl remains at d835df52 with no new patches.",
+  "notes": "Merged 94 anomalyco commits through bac78fb1. Desktop 3.9.1, Android 0.2.4 (7). The new Remote dictation lab selects a provider for desktop dictation and Annotate. Paired Android uploads still use the local model and the existing wire format. Carl remains at d835df52 with no new patches.",
   "carlReview": {
     "e8c64e2c": "The Windows listener already receives the shutdown event. Remote editing UI is outside our server and Android client.",
     "f4835fc2": "The request ID fix targets paired remote editing, which this fork does not implement. No applicable change to our transcription responses.",

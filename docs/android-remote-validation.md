@@ -318,3 +318,38 @@ used unchanged; this fork installs or starts no VPN.
   passed with upstream's updated allowance. A separate 99-test run passed
   for Linux dictation and paste, listener wake-up, vocabulary, transcription
   service and local OCR.
+
+## Upstream refresh (2026-12-26)
+
+- Integrated 94 anomalyco commits through `bac78fb1` (desktop 3.9.1,
+  Android 0.2.4, base code 7). Carl's head remained at `d835df52`.
+  Both maintenance history tests passed. The desktop Remote dictation
+  lab is opt-in and separate from paired Android transcription. Pairings
+  and the remote protocol are unchanged.
+- Linux build and strict Clippy passed. Reviewed 224 new or changed
+  snapshots in light and dark themes, including paired devices, the fork
+  footer and capture UI. The site passed 117 tests. The SDK passed type
+  checking, 97 tests, build and a package dry run.
+- All 666 Android debug unit tests passed. Built ARM64 and x86_64 APKs.
+  Verified the ARM64 package, label, ABI and signing certificate against
+  fork build 39. The fork release workflow passed actionlint.
+- An isolated desktop rejected unauthenticated and revoked requests.
+  Authenticated settings were read-only. Progress, plain and timed
+  responses delivered transcripts while the metadata lock was held.
+  Last use advanced after unlocking and stayed unchanged on settings
+  reads and failed audio.
+- Paired a read-only Android 16 emulator with a timestamped name and
+  Android platform. Verified the loaded desktop model and version, then
+  transcribed the prerecorded speech fixture with local fallback off.
+  Checked the transcript, desktop attribution and last use. Revoked the
+  test pairing and stopped the emulator. All audio used virtual devices.
+- Exercised the Android settings filter and clipboard keys with synthetic
+  text. The fork keyboard showed a single compact clipboard preview with
+  its tools enabled. Copy and paste worked from the strip.
+- A separate run passed 177 tests covering Linux input and dictation,
+  spoken formatting, audio formats and transcription.
+- All 160 control tests passed. The broader desktop run passed 2,052 of
+  2,054 tests. Updated two stale assertions for unified History search
+  and the renamed HUD controls. All 33 History tests passed on rerun,
+  followed by all four focused HUD and History checks, including both
+  original failures.
