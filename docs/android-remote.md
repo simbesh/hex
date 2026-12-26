@@ -47,7 +47,11 @@ in this window with their pairing date; **Remove…** revokes their access after
 confirmation. The sidebar shows **fork: simbesh/hex**
 below the version, with the repository slug linking to its source.
 
-The CLI remains available:
+**Labs → Remote dictation** selects a provider for desktop dictation and
+Annotate. Leave it off if you only want to pair your phone. Paired uploads
+use the computer’s local speech model through **Remote devices**.
+
+You can also pair from the CLI.
 
 ```sh
 hex settings set labs.remote_devices true
@@ -91,6 +95,14 @@ to finish. A shorter tap starts hands-free dictation. Tap ✓ to finish.
 
 The delay applies only to the logo. **Hold delay** still controls accents,
 symbols and the spacebar. The SwiftKey layout’s comma keeps its 350 ms delay.
+
+## Clipboard keys
+
+**Labs → Keyboard → Clipboard keys** adds Copy, Paste and, when history is
+enabled, Clipboard beside the Hex key. Copy uses the selection or the whole
+field if nothing is selected. The row stays hidden in password fields and
+when Keyboard tools or the existing Paste preview occupies the strip.
+Explicit Paste in password fields remains available through Keyboard tools.
 
 ## Quick paste a screenshot
 

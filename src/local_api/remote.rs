@@ -630,7 +630,9 @@ pub(super) fn run_control(
         return Ok(reply);
     };
     let request = ControlRequest::new(command);
-    let deadline = request.command.deadline();
+    // Paired requests run on a bounded worker pool. Never enqueue a command
+    // that would require an unbounded wait for its reply.
+    let deadline = request.command.deadline().ok_or(())?;
     let (reply, response) = std::sync::mpsc::sync_channel(1);
     controls
         .try_send(ControlCall { request, reply })

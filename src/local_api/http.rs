@@ -382,3 +382,24 @@ pub(super) fn read_audio(
         })
     })
 }
+
+/// Whether the client's socket failed. Peeks without blocking, so a quiet
+/// keep-alive client never holds a poll for the read timeout.
+pub(super) fn client_aborted(stream: &TcpStream) -> bool {
+    if stream.set_nonblocking(true).is_err() {
+        return true;
+    }
+    let mut byte = [0_u8; 1];
+    let aborted = match stream.peek(&mut byte) {
+        // A read-side EOF can be a valid HTTP client half-close; only a socket
+        // error proves the client cannot receive the response.
+        Ok(_) => false,
+        Err(error) => !matches!(
+            error.kind(),
+            std::io::ErrorKind::WouldBlock
+                | std::io::ErrorKind::TimedOut
+                | std::io::ErrorKind::Interrupted
+        ),
+    };
+    stream.set_nonblocking(false).is_err() || aborted
+}

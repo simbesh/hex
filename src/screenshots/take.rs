@@ -31,7 +31,7 @@ pub(super) fn pixels(
     Ok(match target {
         // Direct region capture fits a fractional selection into an even-sized
         // video frame. Copy native pixels instead so text edges never resample.
-        CaptureTarget::Area { rect } if crate::dev_build::is_dev_build() => {
+        CaptureTarget::Area { rect } => {
             let bounds = shot.display_frame;
             let frame = capture_core::screenshot_with_options(
                 &capture_core::Source::Display(shot.display_id),
@@ -66,12 +66,11 @@ pub(super) fn take(
     let at = Instant::now();
     let (image, scale) = pixels(target, &shot, frozen)?;
     let scale = scale.round().max(1.0);
-    let image =
-        if crate::dev_build::is_dev_build() && matches!(target, CaptureTarget::Window { .. }) {
-            super::window::style(image, shot.display_id, scale, &settings)?
-        } else {
-            image
-        };
+    let image = if matches!(target, CaptureTarget::Window { .. }) {
+        super::window::style(image, shot.display_id, scale, &settings)?
+    } else {
+        image
+    };
     let capture_ms = ms(at);
     let clipboard = objc2_app_kit::NSPasteboard::generalPasteboard();
     deliver(
@@ -102,7 +101,7 @@ fn deliver(
     let mut flashed = false;
     if !settings.copy_only
         && settings.quick_access
-        && crate::labs::unified_capture()
+        && crate::labs::capture()
         && let Some(overlays) = OVERLAYS.get()
         && let Some(rect) = shot.capture
         && (!settings.save_file || std::fs::create_dir_all(&folder).is_ok())
@@ -458,8 +457,9 @@ fn source_on(
 }
 
 /// Hex's own overlays (every window of Hex's above the normal layer) and
-/// the picker, left out of the shot. Visible Capture History is exempt by its
-/// exact panel window ID. Hex's settings window stays in. Silent dictation
+/// the picker, left out of the shot. Visible Capture History is a normal layer-0
+/// window, so it stays in; its exact window ID is also exempt in case it uses an
+/// auxiliary panel layer. Hex's settings window stays in. Silent dictation
 /// context ([`super::quiet`]) leaves them out too.
 pub(super) fn exclusions() -> capture_core::Exclusions {
     still_exclusions_for(
@@ -510,6 +510,7 @@ fn visible_capture_history_is_not_excluded_but_other_overlays_stay_out() {
         raw(12, 7, 0),
         raw(13, 7, 27),
         raw(14, 9, 27),
+        raw(15, 7, 0),
     ];
     assert_eq!(
         still_exclusions_for(&windows, 7, 20, Some(10)).windows,
@@ -530,5 +531,15 @@ fn visible_capture_history_is_not_excluded_but_other_overlays_stay_out() {
     assert_eq!(
         still_exclusions_for(&windows, 7, 10, Some(10)).windows,
         vec![10, 11, 13]
+    );
+    let layer_zero_history = still_exclusions_for(&windows, 7, 20, Some(15)).windows;
+    assert!(
+        !layer_zero_history.contains(&15),
+        "a visible layer-0 Capture History window stays in still screenshots"
+    );
+    assert_eq!(
+        layer_zero_history,
+        vec![10, 11, 13, 20],
+        "other Hex overlays and the picker stay excluded"
     );
 }
