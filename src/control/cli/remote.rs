@@ -73,7 +73,7 @@ fn remote_command(command: RemoteCli) -> color_eyre::Result<u8> {
         }
         RemoteCli::Disable => {
             pairing::set_enabled(false)?;
-            println!("Remote dictation turns off when Hex restarts.");
+            println!("The paired-device listener turns off when Hex restarts.");
             Ok(0)
         }
     }
