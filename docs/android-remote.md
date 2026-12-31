@@ -104,6 +104,12 @@ field if nothing is selected. The row stays hidden in password fields and
 when Keyboard tools or the existing Paste preview occupies the strip.
 Explicit Paste in password fields remains available through Keyboard tools.
 
+With **Keyboard tools** and **Offer what I just copied** enabled, turn on
+**Offer links, emails and codes** for an extra button beside the full text
+when there is room. Hex looks for the relevant part on the phone. Tapping
+that button inserts just the part. The full Paste preview stays available
+beside typing suggestions.
+
 ## Quick paste a screenshot
 
 In **Labs → Keyboard**, turn on **Save screenshots to clipboard** and grant
@@ -136,6 +142,10 @@ text previews show up to three lines. Tap a tile to paste the full item.
 
 Hold a tile to pin, unpin or delete it. Pinned clips appear first with a
 pin icon. **Clear** asks for confirmation and keeps pinned clips.
+
+With **Delete all copied texts** enabled in Keyboard Labs, **Delete all**
+appears below the tiles when a text is pinned. Confirming removes all
+saved text, including pins. It leaves saved images and their pins intact.
 
 ## Sync the phone clipboard to the desktop
 
