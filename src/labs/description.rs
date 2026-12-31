@@ -87,6 +87,9 @@ impl Feature {
                 "Another dictation shortcut that always pastes with Ctrl+Shift+V (terminal_paste_hotkey)"
             }
             Self::SmartSpacing => "Add a space before a dictation pasted right after a word",
+            Self::SpaceAfterDictation => {
+                "Add a space after each pasted dictation, except one YOLO mode sends or one that ends with your signature. History keeps the text without it"
+            }
             Self::SpokenSymbols => {
                 "Turn spoken \"comma\", \"colon\", \"hashtag\", \"underscore\", and similar words into symbols joined to their words"
             }
@@ -307,11 +310,14 @@ impl Feature {
             Self::MiddleMouseDictation => {
                 "Hold the middle mouse button for half a second to start a hands-free dictation and long-press again to finish; the dictation shortcut can finish it too, and a long press finishes a hands-free dictation the shortcut started. Clicks still reach the app, and Escape cancels a hands-free dictation and stays out of the app (macOS)"
             }
-            Self::ScreenshotCopyCloses => {
-                "With Screenshots on, pressing Copy or Command-C in the screenshot editor puts the edited picture on the clipboard, then closes the editor and dismisses the card in the corner it was opened from. A screenshot saved to a file stays saved; one that wasn't saved is let go. If the copy fails, the editor stays open with your edits. Recordings are unchanged. Off, the editor stays open after Copy (macOS)"
-            }
             Self::RecordingShiftInk => {
                 "With Screenshots on, holding Shift by itself during a screen recording draws short-lived ink wherever the pointer moves over the recorded area, as Annotate does, with no click needed. Releasing Shift ends the line, which fades shortly after. Shift with a click and drag and the Draw button work as before. Off, Shift ink needs a click and drag (macOS)"
+            }
+            Self::RememberRedaction => {
+                "With Capture on, Redact in the screenshot editor starts with the style and intensity you last chose there, for the next screenshot and after a restart (screenshots.redaction_style, screenshots.redaction_strength). It starts at Black Out until you choose another. Off, every screenshot starts at Black Out (macOS)"
+            }
+            Self::StepMarkers => {
+                "With Capture on, the screenshot editor gains a Step marker tool (N): each click places the next number in a filled circle, dragging a marker moves it, and deleting one renumbers the rest. Markers use the color and size controls, and First number sets where they start (macOS)"
             }
             Self::HideMeetingMenuBarTimer => {
                 "Show only Hex's recording icon in the menu bar while a meeting records, without the elapsed time beside it; the menu still shows the elapsed time (macOS)"
@@ -389,7 +395,7 @@ impl Feature {
                 "With Language on Auto, choose the languages you speak under General › Language, and dictations come out only in those. Whisper, Qwen3-ASR and Cohere Transcribe 2 guess among your languages alone and say which one they heard; a clip too short or unclear to tell keeps the language the model last heard. Parakeet v3, Nemotron 3.5, Granite and the other models that don't say which language they heard block alphabets none of your languages use instead, such as Cyrillic or Chinese characters when you speak English and Spanish; Latin letters, digits and punctuation are never blocked. The list is shared by every model, and each uses the languages it knows. Only dictation is limited: meetings, Annotate and transcribed files keep plain Auto. Also hex model use <model> --language en,es. Off, or with none of your languages on the model, Auto guesses among every language the model knows, as before"
             }
             Self::NewSettingsWindow => {
-                "Draw every settings view in flat groups with headings on the rows' text edge, roomier rows and optional row icons, and shortcut keys without a tray until you point at them. General is regrouped to follow a dictation: Shortcut, Microphone, Transcription, Spelling, While dictating, History, App, then Agents. Rows get plainer names and subtitles, the update channel becomes a Get Dev builds switch, and an optional shortcut's recorder has a ⌫ key that turns it off. The sidebar gets a Search field whose results replace its items until it's cleared (Command-F or Ctrl+F focuses it, Command-K or Ctrl+K still opens the search pop-up), taller items with a glyph on a shaded tile, Labs last, and a quieter footer with a compact Restart to update button"
+                "Draw every settings view in flat groups with headings on the rows' text edge, roomier iconless rows (with optional row icons), and compact flat shortcut keys. General is regrouped to follow a dictation: Shortcut, Microphone, Transcription, Spelling, While dictating, History, App, then Agents. Rows get plainer names and subtitles, the update channel becomes a Get Dev builds switch, and an optional shortcut's recorder has a ⌫ key that turns it off. The sidebar gets a Search field whose results replace its items until it's cleared (Command-F or Ctrl+F focuses it, Command-K or Ctrl+K still opens the search pop-up), taller items with plain outline icons, Labs last, and a quieter footer with a compact Restart to update button"
             }
             Self::MeetingExcludeDictation => {
                 "While a meeting records, the microphone's packets go silent in place from the moment a dictation starts recording until its clip is submitted or cancelled, so dictated words stay out of the meeting's transcript; the call's audio keeps recording, the timeline stays aligned, and a microphone muted by hand stays muted after the dictation (macOS and Windows)"

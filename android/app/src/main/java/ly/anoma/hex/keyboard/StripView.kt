@@ -76,6 +76,19 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // Keyboard tools): emoji, paste, Hex's Keyboard settings and undo of the last autocorrection.
     private val toolsRow = LinearLayout(context)
     private val toolEmoji = toolButton(R.drawable.ic_emoji, R.string.keyboard_emoji) { host.openEmoji() }
+    private var partSource: ClipboardPreview.Text? = null
+    private val partChip = TextView(context).apply {
+        useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
+        maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
+        background = shape(key, dp(6).toFloat()); setPadding(dp(5), 0, dp(5), 0)
+        visibility = GONE
+        setOnClickListener {
+            val source = partSource ?: return@setOnClickListener
+            host.flushRollover()
+            ime.pasteCopiedPart(source)
+        }
+    }
     private val toolPaste = PasteButton(wideText = true)
     private val suggestionTextPaste = PasteButton()
     private val suggestionPaste = PasteButton()
@@ -192,7 +205,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         inlineArea.visibility = GONE
         idleRow.addView(inlineArea, LinearLayout.LayoutParams(0, -1, 1f))
         toolsRow.gravity = Gravity.CENTER_VERTICAL
-        listOf(toolEmoji, toolPaste, toolClipboard, toolSettings, toolUndo).forEach {
+        toolsRow.addView(toolEmoji, LinearLayout.LayoutParams(dp(40), -1))
+        toolsRow.addView(partChip, LinearLayout.LayoutParams(dp(76), dp(26)))
+        listOf(toolPaste, toolClipboard, toolSettings, toolUndo).forEach {
             toolsRow.addView(it, LinearLayout.LayoutParams(dp(40), -1))
         }
         toolsRow.visibility = GONE
@@ -300,7 +315,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 (if (toolsKey.visibility == VISIBLE) toolsKey.layoutParams.width else 0)
             val otherTools = listOf(toolEmoji, toolClipboard, toolSettings, toolUndo)
                 .sumOf { if (it.visibility == VISIBLE) it.layoutParams.width else 0 }
-            toolPaste.fitTextWidth(available - otherTools)
+            val space = available - otherTools
+            // Keep the whole-copy target available even on a narrow keyboard.
+            val partWidth = if (partChip.text.isNotEmpty() && space >= dp(124)) dp(76) else 0
+            partChip.visibility = if (partWidth > 0) VISIBLE else GONE
+            toolPaste.fitTextWidth(space - partWidth)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -496,6 +515,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         toolsRow.visibility = if (tools.isNotEmpty()) VISIBLE else GONE
         toolEmoji.visibility = if (StripTool.Emoji in tools) VISIBLE else GONE
         val textPreview = preview is ClipboardPreview.Text
+        val source = (preview as? ClipboardPreview.Text)?.takeIf { pasteInTools && ime.feedback.offerCopiedParts }
+        if (source != partSource) {
+            partSource = source
+            val part = source?.let { CopiedParts.find(it.text) }
+            partChip.text = part
+            partChip.contentDescription = part?.let { context.getString(R.string.keyboard_paste_copied, it) }
+            if (part == null) partChip.visibility = GONE
+        }
         toolPaste.draw(pasteInTools, preview, defaultWidth = 40)
         suggestionTextPaste.draw(pasteBesideWords && textPreview, preview, defaultWidth = 56)
         suggestionPaste.draw(pasteBesideWords && !textPreview, preview, defaultWidth = 44, enabled = canPasteBesideWords)
@@ -505,7 +532,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         statusText.visibility = if (idle && !show && !chips && (!undo || spoken) && !noted && tools.isEmpty() && (!pasteBesideWords || preview == null || hint != holdHint)) VISIBLE else GONE
         menuKey.text = context.getString(when {
             choosing -> R.string.keyboard_menu_done
-            show || shared || chips || clipKeys.isNotEmpty() -> R.string.keyboard_menu_more
+            show || shared || chips || clipKeys.isNotEmpty() || partChip.text.isNotEmpty() -> R.string.keyboard_menu_more
             else -> R.string.keyboard_menu_open
         })
         menuKey.contentDescription = context.getString(if (choosing) R.string.keyboard_menu_done else R.string.keyboard_menu)

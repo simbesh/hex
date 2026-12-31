@@ -244,6 +244,12 @@ fn unknown(name: &str) -> ControlError {
             "Auto-close screenshot cards moved into Capture: turn on Capture with `hex settings set labs.capture true` or `hex labs on capture`, and set `screenshots.auto_close`.",
         );
     }
+    if name == "labs.screenshot_copy_closes" {
+        return ControlError::new(
+            "unknown-setting",
+            "Close editor after copy moved into Capture: turn on Capture with `hex settings set labs.capture true` or `hex labs on capture`, and set `screenshots.copy_closes`.",
+        );
+    }
     if name == "labs.unified_capture" {
         return ControlError::new(
             "unknown-setting",
@@ -1386,6 +1392,7 @@ mod tests {
 
         for (name, accepted, refused) in [
             ("screenshots.jpeg_quality", ["1", "100"], ["0", "101"]),
+            ("screenshots.redaction_strength", ["1", "100"], ["0", "101"]),
             ("screenshots.window_padding", ["0", "128"], ["129", "-1"]),
         ] {
             for raw in accepted {
@@ -1469,6 +1476,7 @@ mod tests {
                 "screenshots.image_1x",
                 "screenshots.text_hotkey",
                 "screenshots.confirm_delete",
+                "screenshots.copy_closes",
                 "screenshots.hotkey",
             ] {
                 assert!(unavailable(name).is_none(), "{name}");
@@ -1515,6 +1523,7 @@ mod tests {
             ("screenshots.copy_file", "off", false),
             ("screenshots.quick_access", "off", false),
             ("screenshots.confirm_delete", "on", true),
+            ("screenshots.copy_closes", "off", false),
             ("screenshots.record_quick_access", "off", false),
             ("screenshots.record_copy_file", "on", true),
             ("screenshots.record_open_editor", "on", true),
@@ -1690,6 +1699,7 @@ mod tests {
                 "screenshots.copy_file",
                 "screenshots.quick_access",
                 "screenshots.confirm_delete",
+                "screenshots.copy_closes",
                 "screenshots.destination",
                 "screenshots.record_save_file",
                 "screenshots.record_quick_access",
@@ -2082,6 +2092,7 @@ mod tests {
             ("labs.screenshots", "labs.capture"),
             ("labs.screen_recording", "labs.capture"),
             ("labs.screenshot_auto_close", "screenshots.auto_close"),
+            ("labs.screenshot_copy_closes", "screenshots.copy_closes"),
             ("labs.unified_capture", "labs.capture"),
         ] {
             let error = get(&settings, key).unwrap_err();

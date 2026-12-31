@@ -208,6 +208,22 @@ class ClipboardHistoryTest {
         assertEquals(listOf(images.first()) + images.takeLast(5).reversed() + text, kept)
     }
 
+    @Test fun deleteAllIsOfferedOnlyWithItsLabOnAndATextPinned() {
+        val pinned = ClipboardEntry("p", 1, pinned = true)
+        assertTrue(ClipboardRules.canDeleteAll(true, listOf(pinned)))
+        assertTrue(ClipboardRules.canDeleteAll(true, listOf(pinned, ClipboardEntry("a", 3))))
+        assertFalse(ClipboardRules.canDeleteAll(true, listOf(ClipboardEntry("a", 3))))
+        assertFalse(ClipboardRules.canDeleteAll(false, listOf(pinned)))
+    }
+
+    @Test fun deletingAllTextsPreservesImagesAndTheirPins() {
+        val image = ClipboardEntry(StoredClipboardImage("image", "image/png", 300L), 1, pinned = true)
+        val recent = image.copy(content = StoredClipboardImage("recent", "image/png", 200L), pinned = false)
+        val text = ClipboardEntry("message", 2)
+        assertFalse(ClipboardRules.canDeleteAll(true, listOf(image, text)))
+        assertEquals(listOf(image, recent), ClipboardRules.clearTexts(listOf(image, text.copy(pinned = true), recent, text)))
+    }
+
     @Test fun thePanelShowsATextsOwnLinesWithoutBlankOnes() {
         assertEquals("first\nsecond\nthird", ClipboardRules.preview("  first\n\n\n  second\nthird \n"))
     }

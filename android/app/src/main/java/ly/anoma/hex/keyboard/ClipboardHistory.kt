@@ -93,6 +93,12 @@ internal object ClipboardRules {
     fun delete(items: List<ClipboardEntry>, content: ClipboardContent) = items.filter { it.content != content }
     fun clear(items: List<ClipboardEntry>) = items.filter { it.pinned }
 
+    /** Labs › Keyboard › Delete all copied texts: offered only while a text is pinned, since Clear deletes the rest. */
+    fun canDeleteAll(enabled: Boolean, items: List<ClipboardEntry>) =
+        enabled && items.any { it.pinned && it.content is ClipboardContent.Text }
+
+    fun clearTexts(items: List<ClipboardEntry>) = items.filterNot { it.content is ClipboardContent.Text }
+
     /** How a kept text reads in the panel: its own lines, each trimmed, without the blank ones. */
     fun preview(text: String) = text.lines().map(String::trim).filter(String::isNotEmpty).joinToString("\n")
 }
@@ -284,6 +290,9 @@ internal object ClipboardHistory {
         images.queue.clear()
         update(context, ClipboardRules.clear(items(context)))
     }
+
+    // The confirmation covers text only. Keep images, pending image saves and the last seen timestamp.
+    @Synchronized fun clearTexts(context: Context) = update(context, ClipboardRules.clearTexts(items(context)))
 
     @Synchronized fun deleteAll(context: Context) {
         generation++
