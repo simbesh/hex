@@ -53,6 +53,18 @@ fn remote_pairing_has_accessible_fields_qr_and_fork_identity() {
 }
 
 #[test]
+fn remote_pairing_at_minimum_size_goldens() {
+    let _goldens = Goldens::collect();
+    for dark in [true, false] {
+        check_render(
+            "remote-devices-minimum",
+            dark,
+            render("remote-devices-paired", dark, MIN_WINDOW_SIZE),
+        );
+    }
+}
+
+#[test]
 fn remote_devices_goldens() {
     let _goldens = Goldens::collect();
     for scene in ["remote-devices", "remote-devices-paired"] {
