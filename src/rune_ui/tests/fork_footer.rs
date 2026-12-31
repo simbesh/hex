@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn the_local_version_starts_a_check_and_reports_acceptance_not_completion() {
-    let mut rt = runtime("linux-local-update", true, PANE_SIZE);
+    let mut rt = runtime("linux-local-update", true, MIN_WINDOW_SIZE);
     let link = accessibility_tests::node(&rt, "fork-label");
     assert_eq!(link["role"], "link");
     assert_eq!(link["name"], "simbesh/hex");

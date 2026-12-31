@@ -2,6 +2,7 @@
 
 mod after_capture;
 mod annotate;
+pub(in crate::rune_ui) mod intro;
 mod recording;
 #[cfg(all(target_os = "macos", hex_capture))]
 mod screenshots;
@@ -20,10 +21,10 @@ use super::scrawl;
 use crate::desktop::i18n::tr;
 use crate::policy::{Lock, Policy};
 
-/// Matches `rows_v2::ROW_SPACING` (`py` 10 + `copy_py` 4) so wrapped row icons
+/// Matches `rows_v2::ROW_SPACING` (`py` 20 + `copy_py` 0) so wrapped row icons
 /// sit level with the first line of the title.
 #[cfg(all(target_os = "macos", hex_capture))]
-const ROWS_V2_ICON_TOP: f32 = 10.0 + 4.0;
+const ROWS_V2_ICON_TOP: f32 = controls::ROW_PAD;
 #[cfg(all(target_os = "macos", hex_capture))]
 const CLASSIC_ICON_TOP: f32 = 10.0;
 
@@ -36,6 +37,39 @@ pub(in crate::rune_ui) struct Folds {
     #[cfg_attr(not(all(target_os = "macos", hex_capture)), allow(dead_code))]
     pub(in crate::rune_ui) picker_window: bool,
     pub(in crate::rune_ui) how_it_works: bool,
+    pub(in crate::rune_ui) intro_reopened: bool,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(in crate::rune_ui) intro_mac_shortcuts: bool,
+}
+
+/// Whether the Capture pane shows its intro screen instead of settings.
+pub(in crate::rune_ui) fn intro_shown(ui: &Ui) -> bool {
+    ui.settings.capture_lab_on()
+        && (!ui.settings.screenshots.intro_seen || ui.capture_folds.intro_reopened)
+}
+
+/// Closes the Capture intro screen and marks it seen when first dismissed.
+pub(in crate::rune_ui) fn dismiss_intro(ui: &mut Ui) {
+    ui.capture_folds.intro_reopened = false;
+    ui.capture_folds.intro_mac_shortcuts = false;
+    if !ui.settings.screenshots.intro_seen {
+        ui.update(|s| s.screenshots.intro_seen = true);
+    }
+}
+
+/// Trailing header action for Capture settings while the intro is closed.
+pub(in crate::rune_ui) fn header_actions(ui: &Ui, p: Paint) -> Vec<El> {
+    if intro_shown(ui) || !ui.settings.capture_lab_on() {
+        return Vec::new();
+    }
+    let label = tr("Show intro");
+    vec![controls::quiet_button(
+        p,
+        "capture-show-intro",
+        label,
+        label,
+        |ui| ui.capture_folds.intro_reopened = true,
+    )]
 }
 
 /// Whether the Annotate pane shows its setup screen instead of settings.
@@ -66,6 +100,9 @@ pub(in crate::rune_ui) fn lab_body(p: Paint) -> El {
 /// The Capture pane: shortcuts, screenshots, screen recording, and what
 /// happens after capture.
 pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, _layer: &mut Vec<El>) -> El {
+    if intro_shown(ui) {
+        return intro::view(ui, p);
+    }
     let mut content = page(p, "content");
     #[cfg(all(target_os = "macos", hex_capture))]
     if ui.settings.screen_recording_on()
@@ -98,7 +135,13 @@ pub(in crate::rune_ui) fn poll(ui: &mut Ui) -> bool {
     let chosen = scrawl::folder::poll(ui);
     #[cfg(target_os = "macos")]
     let chosen = false;
-    ui.captures.poll() | chosen | super::labs::recording::poll(ui)
+    let mut changed = ui.captures.poll() | chosen | super::labs::recording::poll(ui);
+    if crate::app_settings::screenshot_settings().intro_seen && !ui.settings.screenshots.intro_seen
+    {
+        ui.settings.screenshots.intro_seen = true;
+        changed = true;
+    }
+    changed
 }
 
 /// Expands the fold containing `key` when navigating from settings search.
@@ -145,11 +188,7 @@ pub(super) fn fold_row(
 ) -> El {
     let c = &p.k.c;
     let chevron = if open { &CHEVRON_DOWN } else { &CHEVRON_RIGHT };
-    let radius = if p.rows_v2 {
-        p.k.radius.xl
-    } else {
-        p.k.radius.lg
-    };
+    let radius = p.k.radius.lg;
     let corners = if open {
         [0.0; 4]
     } else {
@@ -163,9 +202,9 @@ pub(super) fn fold_row(
         .focusable(true)
         .focus_ring(2.0, 0.0, c.border_focus)
         .w_full()
-        .min_h(METRICS.row_h)
-        .px(tune!(p, row_px, METRICS.row_px))
-        .py(8.0)
+        .min_h(if p.rows_v2 { 0.0 } else { METRICS.row_h })
+        .px(controls::row_px(p))
+        .py(if p.rows_v2 { 16.0 } else { 8.0 })
         .gap(8.0)
         .center_y()
         .corners(corners)
@@ -176,7 +215,7 @@ pub(super) fn fold_row(
         .child(
             text(title)
                 .key("title")
-                .font(p.row_title())
+                .font(controls::row_title(p))
                 .color(p.muted())
                 .grow(1.0)
                 .shrink()
@@ -214,7 +253,7 @@ pub(super) fn with_icon(p: Paint, glyph: &'static rune::Icon, described: bool, i
     }
     let size = tune!(p, row_icon, METRICS.icon);
     let icon_lead = tune!(p, icon_lead, METRICS.icon_lead).max(size);
-    let px = tune!(p, row_px, METRICS.row_px);
+    let px = controls::row_px(p);
     let glyph = rune::icon(glyph, size)
         .key("icon")
         .color(p.k.c.icon_muted)
@@ -227,7 +266,7 @@ pub(super) fn with_icon(p: Paint, glyph: &'static rune::Icon, described: bool, i
         };
         (
             row().items_start(),
-            glyph.mt(top + (p.row_title().line_px() - size) / 2.0),
+            glyph.mt(top + (controls::row_title(p).line_px() - size) / 2.0),
         )
     } else {
         (row().center_y(), glyph)
@@ -246,7 +285,7 @@ pub(super) fn with_icon(p: Paint, glyph: &'static rune::Icon, described: bool, i
 pub(super) fn indent_if_icons(p: Paint, item: El) -> El {
     let key = item.key_ref().unwrap_or_default();
     if p.icons && p.icon_rows.is_none_or(|keeps| keeps(key)) {
-        super::controls::nested(item)
+        controls::nested_row(p, item)
     } else {
         item
     }

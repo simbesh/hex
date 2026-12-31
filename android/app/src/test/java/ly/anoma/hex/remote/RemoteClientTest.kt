@@ -92,7 +92,7 @@ class RemoteClientTest {
                 .setBody("{\"stage\":\"transcribing\"}\n{\"stage\":\"rewriting\"}\n{\"stage\":\"done\",\"text\":\"keep THIS!\",\"raw\":\"keep this\"}\n"))
             val local = FakeLocal()
             val remote = RemoteSpeech(local)
-            val options = options(server, true)
+            val options = options(server, true).withFieldHints(listOf("PrivateTerm"))
             assertFalse(remote.prepare(options))
             val heard = remote.decode(shortArrayOf(-200, 300), 2, options, 1)
             assertTrue(heard.processed)
@@ -104,6 +104,8 @@ class RemoteClientTest {
             assertEquals("/remote/dictations?progress=1", request.path)
             assertEquals("Bearer $token", request.getHeader("Authorization"))
             assertEquals("Android", request.getHeader("X-Hex-Application"))
+            assertFalse(request.headers.toString().contains("PrivateTerm"))
+            assertEquals(48L, request.bodySize) // Only the WAV header and the two samples.
             val wav = ByteBuffer.wrap(request.body.readByteArray()).order(ByteOrder.LITTLE_ENDIAN)
             assertEquals(16_000, wav.getInt(24))
             assertEquals(4, wav.getInt(40))

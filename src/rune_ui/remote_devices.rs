@@ -65,6 +65,7 @@ fn timestamp(ui: &Ui, at: u64) -> String {
 }
 
 const QR_SIZE: f32 = 200.0;
+const COMPACT_QR_SIZE: f32 = 160.0;
 
 struct Invitation {
     code: String,
@@ -249,6 +250,14 @@ pub(super) fn modal(ui: &Ui, p: Paint) -> [El; 2] {
         ),
     ];
     if let Some(invite) = &s.invitation {
+        // Leave the QR quiet zone above the scroll fade even at minimum window height.
+        let qr_size = if p.viewport.1 > 0.0
+            && p.viewport.1 < super::MIN_WINDOW_SIZE.1 + QR_SIZE - COMPACT_QR_SIZE
+        {
+            COMPACT_QR_SIZE
+        } else {
+            QR_SIZE
+        };
         let code = format!("{}-{}", &invite.code[..6], &invite.code[6..]);
         items.push(
             row()
@@ -258,7 +267,7 @@ pub(super) fn modal(ui: &Ui, p: Paint) -> [El; 2] {
                 .child(
                     col()
                         .key("pairing-qr")
-                        .size(QR_SIZE, QR_SIZE)
+                        .size(qr_size, qr_size)
                         .pixels(&invite.pixels)
                         .role("img")
                         .label(tr("Pairing QR code")),

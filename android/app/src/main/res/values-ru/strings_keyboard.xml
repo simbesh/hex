@@ -89,7 +89,6 @@
     <string name="keyboard_paste_copied">Вставить «%1$s»</string>
     <string name="keyboard_menu_volume">Громкость</string>
     <string name="keyboard_clipboard_empty">Скопированный текст появляется здесь на час</string>
-    <string name="keyboard_clipboard_hint">Нажмите, чтобы вставить, удерживайте, чтобы закрепить или удалить</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="one">Очистить %d скопированный текст? Закреплённые останутся.</item>
         <item quantity="few">Очистить %d скопированных текста? Закреплённые останутся.</item>
@@ -102,6 +101,13 @@
     <string name="keyboard_clipboard_delete">Удалить</string>
     <string name="keyboard_clipboard_cancel">Отмена</string>
     <string name="keyboard_clipboard_clear">Очистить</string>
+    <string name="keyboard_clipboard_delete_all">Удалить все</string>
+    <plurals name="keyboard_clipboard_delete_all_confirm">
+        <item quantity="one">Удалить %d скопированный текст, включая закреплённые?</item>
+        <item quantity="few">Удалить %d скопированных текста, включая закреплённые?</item>
+        <item quantity="many">Удалить %d скопированных текстов, включая закреплённые?</item>
+        <item quantity="other">Удалить %d скопированного текста, включая закреплённые?</item>
+    </plurals>
     <string name="keyboard_menu_automatic">Автоматически</string>
     <string name="keyboard_paste_english">Вставить на английском</string>
     <string name="keyboard_paste_spoken">Вставить как сказано</string>

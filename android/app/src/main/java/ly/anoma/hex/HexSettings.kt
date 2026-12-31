@@ -197,6 +197,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     // Labs › Pick the English model for this phone chose faster English dictation, and nobody turned it off since.
     val chosenForPhone = remember(revision) { pickModel && !speech.fastEnglishOffByHand && ModelChoiceStore(context).state.decided }
     val learnFixes = remember(revision) { speech.learnFixes }
+    val fieldWords = remember(revision) { speech.fieldWords }
     val fixStore = remember(context) { DictationFixStore(context) }
     val learnedFixes = remember(revision, learnFixes) { if (learnFixes) fixStore.learned() else emptyList() }
     val disabledFixes = remember(revision, learnFixes) { if (learnFixes) fixStore.disabled() else emptySet() }
@@ -214,6 +215,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val clipboardHistory = remember(revision) { typing.clipboardHistory }
     val offerCopied = remember(revision) { typing.offerCopied }
     val pasteCopiedImages = remember(revision) { typing.fork.pasteCopiedImages }
+    val offerCopiedParts = remember(revision) { typing.offerCopiedParts }
+    val clipboardDeleteAll = remember(revision) { typing.clipboardDeleteAll }
     val clipboardKeys = remember(revision) { typing.clipboardKeys }
     val smartQuotes = remember(revision) { typing.smartQuotes }
     val swipeDeleteLetters = remember(revision) { typing.swipeDeleteLetters }
@@ -224,6 +227,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val slideTicks = remember(revision) { typing.slideTicks }
     val closingQuoteTakesSpace = remember(revision) { typing.closingQuoteTakesSpace }
     val swiftKeyLayout = remember(revision) { typing.swiftKeyLayout }
+    val periodFlick = remember(revision) { typing.periodFlick }
     val compactGerman = remember(revision) { typing.compactGerman }
     val hungarianQwerty = remember(revision) { typing.hungarianQwerty }
     val arabicLayout = remember(revision) { typing.arabicLayout }
@@ -242,9 +246,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     var resettingTouch by remember { mutableStateOf(false) }
     val passwordManager = remember(revision) { typing.passwordManagerSuggestions }
     val voiceOnly = remember(revision) { typing.voiceOnly }
+    val voiceBarOnSwitch = remember(revision) { typing.voiceBarOnSwitch }
     val voiceBarFromMenu = remember(revision) { typing.voiceBarFromMenu }
     val voiceBarFirst = remember(revision) { typing.voiceBarFirst }
     val hexKeyLeft = remember(revision) { typing.hexKeyLeft }
+    val splitUnfolded = remember(revision) { typing.splitUnfolded }
     val volumeInMenu = remember(revision) { typing.volumeInMenu }
     val recentLanguagesFirst = remember(revision) { typing.recentLanguagesFirst }
     // Labs › Dictate from Quick Settings is the tile service's enabled state, not a preference.
@@ -626,6 +632,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     }
                                 }
                             }
+                            toggle(R.string.field_words, R.string.field_words_detail,
+                                fieldWords, noteLines = Int.MAX_VALUE) { speech.fieldWords = it }
                             toggle(R.string.quick_dictation, R.string.quick_dictation_detail,
                                 quickDictation, noteLines = Int.MAX_VALUE) {
                                 QuickDictation.setEnabled(context, it); quickDictation = it
@@ -738,6 +746,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 closingQuoteTakesSpace) { typing.closingQuoteTakesSpace = it }
                             toggle(R.string.swiftkey_layout, R.string.swiftkey_layout_detail,
                                 swiftKeyLayout) { typing.swiftKeyLayout = it }
+                            toggle(R.string.period_flick, R.string.period_flick_detail,
+                                periodFlick) { typing.periodFlick = it }
                             toggle(R.string.compact_german, R.string.compact_german_detail,
                                 compactGerman) { typing.compactGerman = it }
                             toggle(R.string.hungarian_qwerty, R.string.hungarian_qwerty_detail,
@@ -803,6 +813,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // Labs › Keyboard › Offer what I just copied: text previews on the Paste button.
                             toggle(R.string.offer_copied, R.string.offer_copied_detail,
                                 offerCopied, noteLines = Int.MAX_VALUE) { typing.offerCopied = it }
+                            toggle(R.string.offer_copied_parts, R.string.offer_copied_parts_detail,
+                                offerCopiedParts, noteLines = Int.MAX_VALUE) { typing.offerCopiedParts = it }
+                            toggle(R.string.clipboard_delete_all, R.string.clipboard_delete_all_detail,
+                                clipboardDeleteAll, noteLines = Int.MAX_VALUE) { typing.clipboardDeleteAll = it }
                             toggle(R.string.clipboard_keys, R.string.clipboard_keys_detail,
                                 clipboardKeys, noteLines = Int.MAX_VALUE) { typing.clipboardKeys = it }
                             toggle(R.string.paste_copied_images, R.string.paste_copied_images_detail,
@@ -816,6 +830,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 voiceOnly, noteLines = Int.MAX_VALUE) {
                                 typing.voiceOnly = it; VoiceOnly.setEnabledFromSettings(context, it)
                             }
+                            toggle(R.string.voice_bar_on_switch, R.string.voice_bar_on_switch_detail,
+                                voiceBarOnSwitch, noteLines = Int.MAX_VALUE) { typing.voiceBarOnSwitch = it }
                             toggle(R.string.speech_requests, R.string.speech_requests_detail,
                                 speechRequests, noteLines = Int.MAX_VALUE) {
                                 SpeechRequests.setEnabled(context, it); speechRequests = it
@@ -829,6 +845,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // Labs › Keyboard › Hex key on the left: off, the Hex key stays at the strip's right end.
                             toggle(R.string.hex_key_left, R.string.hex_key_left_detail,
                                 hexKeyLeft) { typing.hexKeyLeft = it }
+                            toggle(R.string.split_unfolded, R.string.split_unfolded_detail,
+                                splitUnfolded, noteLines = Int.MAX_VALUE) { typing.splitUnfolded = it }
                             // Labs › Keyboard › Volume in the Hex menu: off, the Hex menu has no Volume row.
                             toggle(R.string.volume_in_menu, R.string.volume_in_menu_detail,
                                 volumeInMenu) { typing.volumeInMenu = it }

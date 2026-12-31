@@ -353,3 +353,37 @@ used unchanged; this fork installs or starts no VPN.
   and the renamed HUD controls. All 33 History tests passed on rerun,
   followed by all four focused HUD and History checks, including both
   original failures.
+
+## Upstream refresh (2027-01-01)
+
+- Merged 92 commits through anomalyco `256f9a2f` into the fork from
+  `ba90fc18`. Carl's `d835df52` had no new patches or merge changes.
+  Desktop remains 3.9.1 and Android remains 0.2.4 (base code 7).
+- All 703 Android JVM tests passed. Built ARM64 and x86_64 debug APKs.
+  Verified the ARM64 package, label, ABI and certificate against published
+  build 40. The compiled updater selected build 40 from the live fork feed
+  for an older client and hid it for a current client. The fork publication
+  workflow passed actionlint.
+- Ran the compiled Android client on the JVM against an isolated Linux
+  service. A timestamped Android client paired, read authenticated service
+  details, sent the 11-second fixture with fallback disabled and received
+  processed text with desktop attribution. Revocation blocked the next
+  request without invoking local inference. Removed the test pairings.
+  No phone or emulator installation, live microphone or audio playback.
+- The service rejected anonymous and revoked requests and had no settings
+  mutation route. Progress, plain and timed transcripts arrived with the
+  pairing metadata lock held. Last use advanced after release and stayed
+  unchanged for settings reads and invalid audio.
+- Inspected both themes of the updated settings, shortcuts, Labs, release
+  notes and screenshot editor, plus device management and the fork footer.
+  Verified the update action at 860 × 560. Pairing codes decoded in both
+  themes at that size and at the larger fixture size.
+- All 134 site tests and 100 SDK tests passed, along with SDK type checking,
+  build and package dry run. The navigation test accepts Bun's root link
+  while retaining the checks for the active page and Vite links.
+- The Linux local build and Clippy with warnings denied passed. All 2,080
+  selected desktop tests passed with GPU rendering required. Three processes
+  could not launch during a concurrent relink and passed on retry and again
+  in a separate run. All ten focused device and footer checks passed with
+  the new minimum-size fixtures. No desktop installation or physical
+  keyboard, screenshot paste or end-to-end phone clipboard test was performed.

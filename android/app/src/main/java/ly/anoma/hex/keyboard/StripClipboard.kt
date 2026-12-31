@@ -51,6 +51,17 @@ internal class StripClipboard(private val ime: HexKeyboard, private val clipboar
         else clipboardPaster.pasteCurrent(clipboardPreview)
     }
 
+    fun pastePart(source: ClipboardPreview.Text) {
+        if (!feedback.offerCopiedParts || !feedback.offerCopied || !feedback.keyboardTools || engine.secure) return
+        refreshClipboard()
+        if (source != clipboardPreview) return
+        val part = CopiedParts.find(source.text) ?: return
+        if (ime.currentInputConnection?.commitText(part, 1) == true) {
+            engine.pasted()
+            clipboardPreviews.dismiss(source)
+        }
+    }
+
     fun historyChanged() {
         if (watchingClipboard && !hasClip) refreshClipboard()
     }
