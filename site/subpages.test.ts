@@ -88,7 +88,7 @@ test("every generated page carries the shared header and footer exactly once", (
   expect(ANNOTATE).toContain('<a href="/hex/annotate/" aria-current="page">Annotate</a>')
   // Three-tab switch, in order, on Dictation, Meetings and Annotate: one current tab, one Annotate link in the header.
   for (const [path, at, html, current] of [
-    ["/hex/", "dictation", HOME, '<a aria-current="page">Dictation</a>'],
+    ["/hex/", "dictation", HOME, /<a(?: href="\/")? aria-current="page">Dictation<\/a>/],
     ["/hex/meetings/", "meetings", MEETINGS, '<a href="/hex/meetings/" aria-current="page">Meetings</a>'],
     ["/hex/annotate/", "annotate", ANNOTATE, '<a href="/hex/annotate/" aria-current="page">Annotate</a>'],
   ] as const) {
@@ -102,14 +102,15 @@ test("every generated page carries the shared header and footer exactly once", (
       expect(nav).toMatch(/<a href="\/hex\/annotate\/"(?: aria-current="page")?>Annotate<\/a>/)
       expect(nav.match(/href="\/hex\/annotate\/"/g)?.length).toBe(1)
     } else {
-      // The dev/test render has no Vite BASE_URL; the source names the same three pages under it.
+      // Bun can render the test base as "/" or leave it unset; the source names the same three pages under it.
       const app = read("./src/App.tsx")
       expect(app).toContain('<a href={import.meta.env.BASE_URL} aria-current="page">')
       expect(app).toContain("href={`${import.meta.env.BASE_URL}meetings/`}>Meetings</a>")
       expect(app).toContain("href={`${import.meta.env.BASE_URL}annotate/`}>Annotate</a>")
     }
     expect(nav.match(/aria-current="page"/g)?.length).toBe(1)
-    expect(nav).toContain(current)
+    if (typeof current === "string") expect(nav).toContain(current)
+    else expect(nav).toMatch(current)
     // One Annotate link in the switch: the phone picker's trigger names the section too, not as a link.
     expect(nav.match(/>Annotate<\/a>/g)?.length).toBe(1)
   }
