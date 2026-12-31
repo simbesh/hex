@@ -845,9 +845,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // Labs › Keyboard › Hex key on the left: off, the Hex key stays at the strip's right end.
                             toggle(R.string.hex_key_left, R.string.hex_key_left_detail,
                                 hexKeyLeft) { typing.hexKeyLeft = it }
-                            // Labs › Keyboard › Volume in the Hex menu: off, the Hex menu has no Volume row.
                             toggle(R.string.split_unfolded, R.string.split_unfolded_detail,
                                 splitUnfolded, noteLines = Int.MAX_VALUE) { typing.splitUnfolded = it }
+                            // Labs › Keyboard › Volume in the Hex menu: off, the Hex menu has no Volume row.
                             toggle(R.string.volume_in_menu, R.string.volume_in_menu_detail,
                                 volumeInMenu) { typing.volumeInMenu = it }
                             // Labs › Keyboard › Recent languages first: off, the Language page keeps its fixed order.

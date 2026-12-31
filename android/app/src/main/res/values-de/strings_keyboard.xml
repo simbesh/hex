@@ -89,7 +89,6 @@
     <string name="keyboard_paste_copied">„%1$s“ einfügen</string>
     <string name="keyboard_menu_volume">Lautstärke</string>
     <string name="keyboard_clipboard_empty">Text, den du kopierst, erscheint hier eine Stunde lang</string>
-    <string name="keyboard_clipboard_hint">Tippen zum Einfügen, halten zum Anpinnen oder Löschen</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="one">%d kopierten Text löschen? Angepinnte bleiben.</item>
         <item quantity="other">%d kopierte Texte löschen? Angepinnte bleiben.</item>

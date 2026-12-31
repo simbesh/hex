@@ -293,9 +293,9 @@
     <string name="adaptive_touch_reset_confirm">Berührungslernen zurücksetzen?</string>
     <string name="adaptive_touch_reset_action">Zurücksetzen</string>
     <string name="clipboard_history">Zwischenablage-Verlauf</string>
-    <string name="clipboard_history_detail">Liest, was du kopierst, und behält die letzten 20 Texte auf diesem Telefon, jeden eine Stunde lang, außer du pinnst ihn an. Überspringt Text, den eine App als vertraulich markiert. Ausschalten löscht sie.</string>
+    <string name="clipboard_history_detail">Speichert kopierte Texte und bei aktivierter Option „Kopierte Bilder einfügen“ auch Bilder auf diesem Telefon. Zusätzlich zur gewählten Verlaufsgröße bleiben bis zu 20 Einträge angepinnt. Der Bildspeicher ist begrenzt. Ausschalten löscht den Verlauf.</string>
     <string name="offer_copied">Gerade Kopiertes anbieten</string>
-    <string name="offer_copied_detail">Mit eingeschaltetem Zwischenablage-Verlauf und Tastaturwerkzeugen erscheint ein in den letzten 2 Minuten kopierter Text einmal in der Leiste eines leeren Felds. Tippe darauf, um ihn einzufügen, oder auf ✕, um ihn auszublenden.</string>
+    <string name="offer_copied_detail">Bei aktivierten Tastaturwerkzeugen zeigt die Einfügetaste eine Vorschau des kopierten Texts. Tippen zum Einfügen, gedrückt halten zum Ausblenden.</string>
     <string name="offer_copied_parts">Links, E-Mails und Codes anbieten</string>
     <string name="offer_copied_parts_detail">Mit eingeschaltetem „Gerade Kopiertes anbieten“ bekommt ein Bestätigungscode, ein Link oder eine E-Mail-Adresse im kopierten Text einen eigenen Chip vor dem ganzen Text. Wird auf diesem Telefon erkannt.</string>
     <string name="clipboard_delete_all">Alle kopierten Texte löschen</string>
